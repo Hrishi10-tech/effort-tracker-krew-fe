@@ -25,25 +25,30 @@ export function TaskNameCell({
   canDelete,
   onEdit,
   onDelete,
+  marker,
 }: {
   row: GroupedTask;
   canEdit: boolean;
   canDelete: boolean;
   onEdit: () => void;
   onDelete: () => void;
+  /** Shown in place of the priority dot. */
+  marker?: React.ReactNode;
 }) {
   return (
     <div className="d-flex align-items-center gap-2" style={{ minWidth: 0 }}>
-      <span
-        style={{
-          width: 10,
-          height: 10,
-          borderRadius: "50%",
-          backgroundColor: priorityColorOf(row.priority),
-          flexShrink: 0,
-          display: "inline-block",
-        }}
-      />
+      {marker ?? (
+        <span
+          style={{
+            width: 10,
+            height: 10,
+            borderRadius: "50%",
+            backgroundColor: priorityColorOf(row.priority),
+            flexShrink: 0,
+            display: "inline-block",
+          }}
+        />
+      )}
       <span style={{
         fontSize: 13,
         fontWeight: 500,

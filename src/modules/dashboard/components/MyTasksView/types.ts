@@ -8,6 +8,7 @@ export interface MyTasksViewProps {
   viewTab?: string;
   lockedProject?: string;
   roomId?: string;
+  roomName?: string;
   roomMembers?: SubtaskAssignee[];
   focusTaskId?: string;
 }

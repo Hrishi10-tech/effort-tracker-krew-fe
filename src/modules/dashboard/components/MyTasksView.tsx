@@ -57,6 +57,7 @@ export default function MyTasksView({
   viewTab,
   lockedProject,
   roomId,
+  roomName,
   roomMembers = [],
   focusTaskId,
 }: MyTasksViewProps) {
@@ -145,6 +146,11 @@ export default function MyTasksView({
   });
 
   const formProjects = isUserOrDev ? projectsForMember(projects, userId) : projects;
+
+  // Inside a room the import only offers the workspace's own project.
+  const roomProjects =
+    roomId && lockedProject ? formProjects.filter((p) => p.name === lockedProject) : [];
+  const importProjects = roomProjects.length ? roomProjects : formProjects;
 
   const create = useCreateTaskForm({
     lockedProject,
@@ -270,12 +276,14 @@ export default function MyTasksView({
         PaperProps={{ sx: { borderRadius: 3, backgroundColor: "var(--bg-card)" } }}
       >
         <BulkTaskImport
-          projects={formProjects}
+          projects={importProjects}
           createdBy={userId ? String(userId) : undefined}
           assigneeId={viewUserId ? String(viewUserId) : userId ? String(userId) : undefined}
           assigneeName={
             viewUserId ? viewedPersonName || getUserName(viewUserId) : user?.fullName
           }
+          roomId={roomId}
+          roomName={roomName}
           onCreated={reloadTasks}
           onClose={() => setImportOpen(false)}
         />

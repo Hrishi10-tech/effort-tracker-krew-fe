@@ -132,6 +132,7 @@ export default function RoomMemberTasks() {
           viewProject={workspace?.project?.name}
           lockedProject={workspace?.project?.name}
           roomId={roomId ?? undefined}
+          roomName={room?.name}
           roomMembers={roomMembers}
         />
       </div>

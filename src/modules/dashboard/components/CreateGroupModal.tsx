@@ -45,9 +45,7 @@ export default function CreateGroupModal({
   askLanes = false,
 }: CreateGroupModalProps) {
   const [lanes, setLanes] = useState<GroupLaneChoice>("only_mine");
-  const [marks, setMarks] = useState<MarkableStatus | null>(null);
-  // Picking the Completed green suggests "Mark Completed" until the user
-  // chooses for themselves.
+  const    [marks, setMarks] = useState<MarkableStatus | null>(null);
   const [marksTouched, setMarksTouched] = useState(false);
   const [name, setName] = useState("");
   const [accent, setAccent] = useState(GROUP_COLORS[5]);

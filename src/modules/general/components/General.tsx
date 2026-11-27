@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import AddIcon from "@mui/icons-material/Add";
+import UploadFileIcon from "@mui/icons-material/UploadFile";
+import { Dialog } from "@mui/material";
 
 import SpinLoader from "../../../presentation/SpinLoader";
 import Dialoge from "../../../presentation/Dialog";
@@ -16,6 +18,8 @@ import CreateTaskModal, {
   type CreateTaskFormData,
 } from "../../dashboard/components/CreateTaskModal";
 import TaskDetailPanel from "../../dashboard/components/TaskDetailPanel";
+import BulkTaskImport from "../../sp/components/Create/CreateTask/BulkTaskImport";
+import type { ProjectOption } from "../../sp/components/Create/CreateTask/utils";
 import { entryGroup, groupNameToStatus } from "../../dashboard/components/boardConstants";
 import {
   buildProjectColorMap,
@@ -26,7 +30,8 @@ import {
   shiftDay,
   toSubtaskPayload,
 } from "../../dashboard/components/MyTasksView/helpers";
-import { ITEMS_PER_PAGE } from "../../dashboard/components/MyTasksView/constants";
+import { ITEMS_PER_PAGE, PRIORITY_DOT } from "../../dashboard/components/MyTasksView/constants";
+import { TaskNameCell } from "../../dashboard/components/MyTasksView/TaskCells";
 import { groupTasks } from "../../dashboard/components/MyTasksView/groupTasks";
 import { taskPermissions } from "../../dashboard/components/MyTasksView/permissions";
 import { buildTaskColumns } from "../../dashboard/components/MyTasksView/taskColumns";
@@ -40,12 +45,47 @@ import { useGeneralTasks, type GeneralRoom, type GeneralTask } from "../useGener
 
 const placeOf = (row: GroupedTask) => row.tasks[0] as GeneralTask | undefined;
 
+/**
+ * One bubble per assignee, in the task's priority colour: their first letter,
+ * the full name on hover.
+ */
+function AssigneeAvatars({
+  assignees,
+  priority,
+}: {
+  assignees: GroupedTask["assignees"];
+  priority: string;
+}) {
+  const color = PRIORITY_DOT[priority || "Low"] || "#6b7280";
+  const people = [...new Map(assignees.map((a) => [String(a.userId ?? a.name), a])).values()];
+  if (!people.length) {
+    return <span className="gen-avatar" style={{ backgroundColor: color }} title="Unassigned">?</span>;
+  }
+  return (
+    <div style={{ display: "flex", flexShrink: 0 }}>
+      {people.map((a, i) => (
+        <span
+          key={String(a.userId ?? i)}
+          title={a.name}
+          aria-label={a.name}
+          className="gen-avatar"
+          style={{ backgroundColor: color, marginLeft: i > 0 ? -6 : 0 }}
+        >
+          {(a.name.trim()[0] ?? "?").toUpperCase()}
+        </span>
+      ))}
+    </div>
+  );
+}
+
 type QuickStatus = { row: GroupedTask; next: "in_progress" | "completed" };
 
 // Names already on the rows (the assignee comes with each task), so the page
 // needs no user list of its own.
 const noUsers: formUserData[] = [];
 const unknownName = () => "Unknown";
+// An import from here makes General tasks, which have no project to pick.
+const noProjects: ProjectOption[] = [];
 
 export default function General() {
   const { showSnackbar } = useSnackbar();
@@ -75,6 +115,7 @@ export default function General() {
   } = useGeneralTasks(user, selectedDate, workspaceFilter, roomFilter);
 
   const [createOpen, setCreateOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
   const [createProject, setCreateProject] = useState("");
   const [placeRooms, setPlaceRooms] = useState<GeneralRoom[]>([]);
   const [placeLoading, setPlaceLoading] = useState(false);
@@ -205,7 +246,26 @@ export default function General() {
       render: (row) => <span className="gen-chip">{placeOf(row)?.roomName || GENERAL_PROJECT}</span>,
     },
   ];
-  const columns = [taskColumns[0], ...placeColumns, ...taskColumns.slice(1)];
+  // The assignee avatars lead the name, in place of the priority dot, and
+  // stand in for My Tasks' Assigned To column.
+  const nameColumn: Column<GroupedTask> = {
+    ...taskColumns[0],
+    render: (row) => (
+      <TaskNameCell
+        row={row}
+        canEdit={mayEditRow(row)}
+        canDelete={mayDeleteRow(row)}
+        onEdit={() => openPanel(row, "subtasks")}
+        onDelete={() => actions.setPendingRowDelete(row)}
+        marker={<AssigneeAvatars assignees={row.assignees || []} priority={row.priority} />}
+      />
+    ),
+  };
+  const columns = [
+    nameColumn,
+    ...placeColumns,
+    ...taskColumns.slice(1).filter((c) => c.key !== "assignedTo"),
+  ];
 
   const panelTask = findTaskById(tasks, panelTaskId) as GeneralTask | null;
   const panelRoom = panelTask
@@ -332,6 +392,14 @@ export default function General() {
             Create tasks in your workspace rooms, or General tasks with no project, and track them in one list.
           </p>
         </div>
+        <button
+          type="button"
+          className="gen-btn gen-btn--outline"
+          onClick={() => setImportOpen(true)}
+        >
+          <UploadFileIcon sx={{ fontSize: 18 }} />
+          Import Excel
+        </button>
         <button type="button" className="gen-btn" onClick={openCreate}>
           <AddIcon sx={{ fontSize: 18 }} />
           Create Task
@@ -419,6 +487,24 @@ export default function General() {
           if (actions.pendingRowDelete) void actions.handleRowDelete(actions.pendingRowDelete);
         }}
       />
+
+      <Dialog
+        open={importOpen}
+        onClose={() => setImportOpen(false)}
+        maxWidth="lg"
+        fullWidth
+        PaperProps={{ sx: { borderRadius: 3, backgroundColor: "var(--bg-card)" } }}
+      >
+        <BulkTaskImport
+          general
+          projects={noProjects}
+          createdBy={userId ? String(userId) : undefined}
+          assigneeId={userId ? String(userId) : undefined}
+          assigneeName={user?.fullName}
+          onCreated={reload}
+          onClose={() => setImportOpen(false)}
+        />
+      </Dialog>
 
       <CreateTaskModal
         open={createOpen}

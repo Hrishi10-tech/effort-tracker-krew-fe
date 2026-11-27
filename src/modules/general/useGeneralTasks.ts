@@ -158,11 +158,13 @@ export function useGeneralTasks(user: Viewer, date: Date, workspaceId: string, r
     void loadTasks();
   }, [loadTasks]);
 
-  // Tasks with where they live (empty for a General task, which has no room),
-  // narrowed to the picked workspace — a General task drops out once one is.
+  // Only the tasks the viewer created, with where they live (empty for a
+  // General task, which has no room), narrowed to the picked workspace — a
+  // General task drops out once one is.
   const tasks = useMemo<GeneralTask[]>(
     () =>
       rawTasks
+        .filter((t) => String(t.created_by ?? "") === userId)
         .map((t) => ({
           ...t,
           workspaceId: String(t.room?.workspace?.id ?? ""),
@@ -174,7 +176,7 @@ export function useGeneralTasks(user: Viewer, date: Date, workspaceId: string, r
           (a, b) =>
             new Date(b.created_at ?? 0).getTime() - new Date(a.created_at ?? 0).getTime()
         ),
-    [rawTasks, workspaceId]
+    [rawTasks, workspaceId, userId]
   );
 
   /** The rooms of a workspace the viewer works in. */

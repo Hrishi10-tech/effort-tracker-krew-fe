@@ -23,6 +23,13 @@
     cursor: not-allowed;
   }
 
+  &--outline {
+    padding: 7px 15px;
+    background: transparent;
+    border: 1px solid #7c3aed;
+    color: #7c3aed;
+  }
+
   &--ghost {
     background: transparent;
     border: 1px solid var(--border-light);
@@ -63,5 +70,27 @@
   &--ws {
     background-color: rgba(124, 58, 237, 0.1);
     color: #7c3aed;
+  }
+}
+
+.gen-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 2px solid var(--bg-card);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  flex-shrink: 0;
+  cursor: default;
+  transition: transform 0.12s ease;
+
+  &:hover {
+    transform: translateY(-1px);
+    position: relative;
+    z-index: 1;
   }
 }

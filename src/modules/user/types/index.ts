@@ -109,8 +109,6 @@ export type CreateTaskPayload = Omit<taskList, "subtasks" | "project"> & {
 };
 
 export type BulkTaskItem = CreateTaskPayload & {
-  /** The Excel import still needs a project on every row. */
-  project: NonNullable<taskList["project"]>;
   row: number;
   /** YYYY-MM-DD day the task belongs to (start date, else due date, else today). */
   task_date: string;
