@@ -28,3 +28,7 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Local backups / tool worktrees
+.git.zip
+.claude/worktrees/
