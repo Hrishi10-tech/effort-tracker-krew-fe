@@ -31,4 +31,4 @@ dist-ssr
 
 # Local backups / tool worktrees
 .git.zip
-.claude/worktrees/
+.claude/
