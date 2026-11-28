@@ -135,6 +135,42 @@ export const fetfchTaskCount=async(data:string,role:string,id:number)=>{
   }
 }
 
+/** Completed tasks per month, oldest first: [{ month: "Jan", completed: 12 }]. */
+export const fetchTaskCompletionTrend = async () => {
+  const response = await spserviceMethood.getTaskCount("/task-completion-trend");
+  return (response.data?.data ?? []) as { month: string; completed: number }[];
+};
+
+export type ActivityItem = { user: string; action: string; task: string; time: string };
+export type DeadlineItem = { task: string; project: string; dueDate: string; daysLeft: number };
+export type TeamMemberStats = {
+  userId: string;
+  name: string;
+  assignedProjects: number;
+  yetToStart: number;
+  inProgress: number;
+  completed: number;
+  totalHours: string;
+  efficiency: number;
+  overdue?: number;
+  onTimeRate?: number;
+};
+
+export const fetchRecentActivity = async (limit = 8) => {
+  const response = await spserviceMethood.getTaskCount(`/recent-activity?limit=${limit}`);
+  return (response.data?.data ?? []) as ActivityItem[];
+};
+
+export const fetchUpcomingDeadlines = async (limit = 6) => {
+  const response = await spserviceMethood.getTaskCount(`/upcoming-deadlines?limit=${limit}`);
+  return (response.data?.data ?? []) as DeadlineItem[];
+};
+
+export const fetchTeamPerformance = async () => {
+  const response = await spserviceMethood.getTaskCount("/team-performance");
+  return (response.data?.data ?? []) as TeamMemberStats[];
+};
+
 export const addProject=async(data:{[key:string]:string|number})=>{
   try {
     const response=await spserviceMethood.addProject("/project",data)

@@ -18,6 +18,7 @@ import { assigneeOf } from "../../../../shared/utils/subtasks";
 import { STATUS_ACCENT, PRIORITY_STYLE } from "../boardConstants";
 import TaskTimer from "../TaskTimer";
 import TaskEditForm from "../TaskEditForm";
+import type { SubtaskAssignee } from "../CreateTaskModal";
 import RowAction, { type RowActionContext } from "./RowAction";
 import { initialsOf, normalize, showShort, stagger, statusFace } from "./tdpUtils";
 
@@ -38,6 +39,8 @@ export interface TaskCardContext extends RowActionContext {
   startExtend: (row: taskList) => void;
   startDelete: (row: taskList) => void;
   commentBox: (row: taskList) => React.ReactNode;
+  /** Who a subtask can be reassigned to while editing it. */
+  people: SubtaskAssignee[];
 }
 
 const mark = (status?: string | null) => {
@@ -82,6 +85,7 @@ export default function TaskCard({ row, isMain = false, ctx }: TaskCardProps) {
           saving={ctx.saving}
           onCancel={ctx.cancelEdit}
           onSave={(fields) => ctx.saveEdit(id, fields)}
+          people={ctx.people}
         />
 
         {expanded && kids.length > 0 && (

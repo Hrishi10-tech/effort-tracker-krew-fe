@@ -33,14 +33,14 @@ export const TaskStatusDistribution = ({
       const width = chart.width;
       const height = chart.height;
 
-      ctx.restore();
+      ctx.save();
       ctx.font = "bold 16px Inter";
       ctx.textBaseline = "middle";
       ctx.textAlign = "center";
       ctx.fillStyle = "#111827";
       ctx.fillText("Total Tasks", width / 2, height / 2 - 10);
       ctx.fillText(totalTasks.toString(), width / 2, height / 2 + 15);
-      ctx.save();
+      ctx.restore();
     },
   };
 
@@ -65,9 +65,9 @@ export const TaskStatusDistribution = ({
         </div>
 
         <div className="flex flex-col gap-4 w-full max-w-xs">
-          <LegendItem color="#E9D5FF" label="Yet to Start" value={48} total={120} />
-          <LegendItem color="#C084FC" label="In Progress" value={30} total={120} />
-          <LegendItem color="#9333EA" label="Completed" value={42} total={120} />
+          <LegendItem color="#CE97FF" label="Yet to Start" value={yetToStart} total={totalTasks} />
+          <LegendItem color="#EEDAFF" label="In Progress" value={inProgress} total={totalTasks} />
+          <LegendItem color="#9F33FF" label="Completed" value={completed} total={totalTasks} />
         </div>
       </div>
     </div>
@@ -75,21 +75,20 @@ export const TaskStatusDistribution = ({
 };
 
 
-export const TaskCompletionTrend = () => {
+// The last six months that had completions, from /task-completion-trend.
+export const TaskCompletionTrend = ({
+  months,
+}: {
+  months: { month: string; completed: number }[];
+}) => {
+  const recent = months.slice(-6);
   const trendData = {
-    labels: ["Jan", "Feb", "Mar", "Apr", "May", "Jun"],
+    labels: recent.map((m) => m.month),
     datasets: [
       {
         label: "Completed",
-        data: [40, 55, 70, 50, 80, 95],
+        data: recent.map((m) => m.completed),
         backgroundColor: "#9F33FF",
-        borderRadius: 12,
-        barThickness: 28,
-      },
-      {
-        label: "Remaining",
-        data: [25, 30, 35, 30, 35, 40],
-        backgroundColor: "#EEDAFF",
         borderRadius: 12,
         barThickness: 28,
       },
@@ -122,7 +121,11 @@ export const TaskCompletionTrend = () => {
         Task Completion Trend
       </h2>
       <div style={{ height: "260px" }}>
-        <Bar data={trendData} options={trendOptions} />
+        {recent.length ? (
+          <Bar data={trendData} options={trendOptions} />
+        ) : (
+          <p className="text-sm text-gray-500">No completed tasks yet.</p>
+        )}
       </div>
     </div>
   );

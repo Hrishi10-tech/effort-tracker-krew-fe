@@ -127,6 +127,8 @@ export type TaskEditFields = {
   due_date?: string | null;
   tags?: string[];
   sequential?: boolean;
+  /** Subtasks only: moves it to this person. */
+  assigned_to?: string;
 };
 
 export type DeleteTaskResult = {

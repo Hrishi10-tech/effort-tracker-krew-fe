@@ -202,7 +202,7 @@ export const LegendItem: React.FC<LegendItemProps> = ({ color, label, value, tot
       <span className="text-sm" style={{ color: "var(--text-secondary)" }}>{label}</span>
     </div>
     <span className="text-sm font-semibold" style={{ color: "var(--text-primary)" }}>
-      {value} ({Math.round((value / total) * 100)}%)
+      {value} ({total ? Math.round((value / total) * 100) : 0}%)
     </span>
   </div>
 );

@@ -11,6 +11,7 @@ import {
   type DayCount,
 } from "./UserWidgets/weeklyChartConfig";
 import ActiveTaskItem from "./UserWidgets/ActiveTaskItem";
+import RxSpinner from "../../../presentation/RxSpinner";
 
 export const WeeklyProgressChart = () => {
   const { user } = useAppSelector((state) => state.user);
@@ -145,7 +146,7 @@ export const WeeklyProgressChart = () => {
       <div style={{ height: 220, position: "relative" }}>
         {loading ? (
           <div className="d-flex align-items-center justify-content-center h-100">
-            <span style={{ color: "var(--text-faint)", fontSize: 13 }}>Loading...</span>
+            <RxSpinner size={56} fullscreen={false} />
           </div>
         ) : (
           <Bar data={chartData} options={CHART_OPTIONS} />
@@ -237,7 +238,7 @@ export const MyActiveTasks = ({ onViewAll }: { onViewAll?: () => void }) => {
 
       {loading ? (
         <div className="d-flex justify-content-center py-4">
-          <span style={{ color: "var(--text-faint)", fontSize: 13 }}>Loading...</span>
+          <RxSpinner size={56} fullscreen={false} />
         </div>
       ) : tasks.length === 0 ? (
         <div

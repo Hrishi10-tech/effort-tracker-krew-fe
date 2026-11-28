@@ -19,6 +19,8 @@ import { reset } from "../../../store/authSlice";
 import type { AppDispatch } from "../../../store/configureStore";
 import MyTasksView from "./MyTasksView";
 import ProfileView from "../../../presentation/ProfilePanel";
+import DashboardOverview from "./DashboardOverview";
+import { WeeklyProgressChart, MyActiveTasks } from "./UserWidgets";
 
 ChartJS.register(
   ArcElement,
@@ -50,6 +52,9 @@ const UserDashboard = () => {
       setActiveTab("profile");
     }
   }, [viewUserId, viewProject, viewTab]);
+
+  const isManager = role === "SP" || role === "AM";
+
   const allTabs = [
     { key: "overview" as const, label: "Overview" },
     { key: "myTasks" as const, label: role === "SP" ? "Tasks" : "My Tasks" },
@@ -153,8 +158,14 @@ const UserDashboard = () => {
               </p>
             </div>
 
+            {isManager && <DashboardOverview role={role} userId={String(id)} />}
 
-
+            {!isManager && (
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
+                <WeeklyProgressChart />
+                <MyActiveTasks onViewAll={() => setActiveTab("myTasks")} />
+              </div>
+            )}
 
           </>
         )}

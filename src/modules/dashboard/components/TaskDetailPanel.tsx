@@ -194,6 +194,7 @@ export default function TaskDetailPanel({
     canExtend: !!onTaskExtend,
     canRemove: (row) => !!onTaskDelete && !!canDelete?.(row),
     mayEdit,
+    people: roomMembers,
     startEdit: (id) => {
       setAddingChild(false);
       setEditingId(id);

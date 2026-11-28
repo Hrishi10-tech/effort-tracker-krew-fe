@@ -14,6 +14,7 @@ import { toDateInput } from "../../../shared/utils/taskStatus";
 import { assigneeIdOf } from "../../../shared/utils/subtasks";
 import { GENERAL_PROJECT } from "../../../shared/utils/projectName";
 import { addTask } from "../../../core/actions/action";
+import { fetchAllUsers } from "../../../core/actions/spAction";
 import CreateTaskModal, {
   type CreateTaskFormData,
 } from "../../dashboard/components/CreateTaskModal";
@@ -124,6 +125,7 @@ export default function General() {
   const [panelTaskId, setPanelTaskId] = useState<string | null>(null);
   const [panelTab, setPanelTab] = useState<PanelTab>("subtasks");
   const [pendingQuick, setPendingQuick] = useState<QuickStatus | null>(null);
+  const [teamUsers, setTeamUsers] = useState<formUserData[]>([]);
 
   // The picked workspace stays named in its picker before the list is fetched.
   const workspaceOptions = workspacesLoaded
@@ -319,9 +321,44 @@ export default function General() {
   const toAssignees = (members: GeneralRoom["room"]["members"] = []) =>
     members.map((m) => ({ id: m.id, name: m.fullName, role: m.role }));
 
+  // A General task has no room, so its people are everyone the viewer works
+  // with: their team (shared users included) for a manager, plus the members
+  // of every room the viewer is in.
+  const needGeneralPeople =
+    (panelTask !== null && !panelRoom) || (createOpen && !createProject);
+
+  useEffect(() => {
+    if (!needGeneralPeople) return;
+    void ensureWorkspaces().then((list) => list.forEach((ws) => void ensureWorkspace(ws.id)));
+    if (isManagerView && !teamUsers.length) {
+      fetchAllUsers()
+        .then((res) => setTeamUsers(res?.data || []))
+        .catch(() => undefined);
+    }
+  }, [needGeneralPeople, isManagerView, teamUsers.length, ensureWorkspaces, ensureWorkspace]);
+
+  const generalPeople = useMemo(() => {
+    const people = new Map<string, { id: string; fullName: string; role: string }>();
+    for (const u of teamUsers) {
+      if (u.id == null || u.isBlocked) continue;
+      const role = u.is_shared ? `${u.role} · Shared` : u.role;
+      people.set(String(u.id), { id: String(u.id), fullName: u.fullName, role });
+    }
+    for (const ws of Object.values(details)) {
+      for (const { room } of roomsOf(ws)) {
+        for (const m of room.members) {
+          if (!people.has(String(m.id))) people.set(String(m.id), { ...m, id: String(m.id) });
+        }
+      }
+    }
+    return [...people.values()].sort((a, b) => a.fullName.localeCompare(b.fullName));
+  }, [teamUsers, details, roomsOf]);
+
+  const createMembers = target ? target.room.members : createProject ? [] : generalPeople;
+
   // The modal's assignee picker takes full user records; room members carry
   // only what the picker reads.
-  const assignableUsers = (target?.room.members ?? []).map(
+  const assignableUsers = createMembers.map(
     (m) => ({ id: m.id, fullName: m.fullName, role: m.role, projects: [] }) as unknown as formUserData
   );
 
@@ -471,7 +508,7 @@ export default function General() {
         onTaskExtend={actions.handleTaskExtend}
         initialTab={panelTab}
         canDelete={mayDeleteTask}
-        roomMembers={toAssignees(panelRoom?.members)}
+        roomMembers={toAssignees(panelRoom ? panelRoom.members : generalPeople)}
         projectColorMap={projectColorMap}
       />
 
@@ -535,7 +572,7 @@ export default function General() {
         startLane={entryGroup(groups)}
         isUserOrDev={isUserOrDev}
         currentUserName={user?.fullName}
-        roomMembers={toAssignees(target?.room.members)}
+        roomMembers={toAssignees(createMembers)}
         submitting={submitting}
         onSubmit={handleCreate}
       />

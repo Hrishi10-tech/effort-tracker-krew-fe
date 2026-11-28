@@ -14,6 +14,9 @@ import type { taskList, TaskEditFields, AddSubtaskInput } from "../../user/types
 import { PRIORITIES, PRIORITY_COLORS, miniSelectSx } from "./boardConstants";
 import SubtaskEditor from "./SubtaskEditor";
 import type { SubtaskAssignee, SubtaskDraft } from "./CreateTaskModal";
+import MentionPicker from "../../../shared/components/User/MentionPicker";
+import { assigneeIdOf, assigneeOf } from "../../../shared/utils/subtasks";
+import { normalize } from "./TaskDetailPanel/tdpUtils";
 
 
 const menuProps = {
@@ -103,6 +106,8 @@ interface TaskEditFormProps {
   saving: boolean;
   onCancel: () => void;
   onSave: (fields: TaskEditFields) => void | Promise<void>;
+  /** Who a subtask can be handed to; empty hides the Assignee field. */
+  people?: SubtaskAssignee[];
 }
 
 export default function TaskEditForm({
@@ -111,18 +116,25 @@ export default function TaskEditForm({
   saving,
   onCancel,
   onSave,
+  people = [],
 }: TaskEditFormProps) {
   const wasName = (task.description ?? "").trim();
   const wasPriority = (task.priority || "").toUpperCase();
   const wasTags = task.tags ?? [];
+  const wasAssignee = assigneeIdOf(task);
+  const owner = assigneeOf(task);
 
   const [name, setName] = useState(task.description ?? "");
   const [priority, setPriority] = useState(wasPriority || "MEDIUM");
   const [tags, setTags] = useState<string[]>(wasTags);
   const [sequential, setSequential] = useState(!!task.sequential);
+  const [assignee, setAssignee] = useState(wasAssignee);
   const [touched, setTouched] = useState(false);
 
   const nameMissing = touched && !name.trim();
+  // A finished subtask stays with whoever finished it.
+  const canReassign =
+    !isMain && people.length > 0 && normalize(task.status) !== "completed";
 
   const changes = (): TaskEditFields => {
     const fields: TaskEditFields = {};
@@ -131,6 +143,7 @@ export default function TaskEditForm({
     if (tags.length !== wasTags.length || tags.some((t, i) => t !== wasTags[i]))
       fields.tags = tags;
     if (isMain && sequential !== !!task.sequential) fields.sequential = sequential;
+    if (canReassign && assignee && assignee !== wasAssignee) fields.assigned_to = assignee;
     return fields;
   };
 
@@ -193,6 +206,20 @@ export default function TaskEditForm({
 
         <TagField tags={tags} onChange={setTags} />
 
+        {canReassign && (
+          <div className="tdp__edit-field tdp__edit-field--wide">
+            <span className="tdp__edit-label">Assignee</span>
+            <MentionPicker
+              people={people}
+              value={assignee}
+              onChange={setAssignee}
+              allowEmpty={false}
+              selected={owner ? { id: String(owner.id), name: owner.fullName } : null}
+              placeholder="@ to search people…"
+            />
+          </div>
+        )}
+
         {isMain && (
           <label
             className="tdp__edit-seq"
@@ -225,8 +252,8 @@ export default function TaskEditForm({
       </div>
 
       <p className="tdp__edit-hint">
-        Dates move through Extend, which records the reason. Who a task is
-        assigned to cannot be changed here yet.
+        Dates move through Extend, which records the reason.
+        {isMain && " Who a task is assigned to cannot be changed here yet."}
       </p>
     </div>
   );
