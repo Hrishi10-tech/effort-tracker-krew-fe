@@ -61,9 +61,10 @@ const UserDashboard = () => {
     { key: "profile" as const, label: "Profile" },
   ];
 
-  // Every role gets the tasks tab; MyTasksView (and its task fetch) only mounts once it is opened.
-  const tabs = allTabs;
   const currentTab = activeTab;
+  // No tasks tab of its own: the tasks view opens only from a link (a person's
+  // tasks, a notification, "View all"), and its tab shows while it is open.
+  const tabs = allTabs.filter((t) => t.key !== "myTasks" || currentTab === "myTasks");
 
   const roleTitles: RoleTitles = {
     USER: "User Dashboard",

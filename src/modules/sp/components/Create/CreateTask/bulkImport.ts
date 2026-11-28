@@ -432,9 +432,8 @@ const localToday = () => {
 /** The day a row is saved under: its start date, else its due date, else today. */
 export const taskDateOf = (r: ImportRow) => r.startDate || r.dueDate || localToday();
 
-/** Tasks dated before today are imported as already done. */
-export const statusOf = (r: ImportRow) =>
-  taskDateOf(r) < localToday() ? "completed" : "yet_to_start";
+/** Every imported task is saved as already done, whatever its date. */
+export const IMPORT_STATUS = "completed";
 
 /**
  * One payload per valid row, all assigned to `assigneeId`. Invalid rows are skipped.
@@ -458,7 +457,7 @@ export function buildBulkPayload(
       created_by: createdBy,
       room_id: roomId || undefined,
       priority: r.priority,
-      status: statusOf(r),
+      status: IMPORT_STATUS,
       task_date: taskDateOf(r),
       start_date: r.startDate || undefined,
       due_date: r.dueDate || undefined,

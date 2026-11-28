@@ -31,7 +31,6 @@ import type { ProjectOption } from "./utils";
 import {
   buildBulkPayload,
   downloadTaskTemplate,
-  statusOf,
   parseTaskFile,
   rowsFromDrafts,
   PRIORITIES,
@@ -462,15 +461,13 @@ const BulkTaskImport = ({
                         ) : checked ? (
                           <span className="d-inline-flex align-items-center gap-1">
                             <CheckCircleIcon sx={{ fontSize: 18, color: "#16a34a" }} />
-                            {statusOf(checked) === "completed" && (
-                              <Chip
-                                size="small"
-                                label="Saves as completed"
-                                color="success"
-                                variant="outlined"
-                                sx={{ fontSize: 11, height: 22 }}
-                              />
-                            )}
+                            <Chip
+                              size="small"
+                              label="Saves as completed"
+                              color="success"
+                              variant="outlined"
+                              sx={{ fontSize: 11, height: 22 }}
+                            />
                           </span>
                         ) : null}
                       </TableCell>
@@ -594,8 +591,8 @@ const BulkTaskImport = ({
                         {!hasError && (
                           <Chip
                             size="small"
-                            label={statusOf(r) === "completed" ? "Completed" : "Yet to start"}
-                            color={statusOf(r) === "completed" ? "success" : "default"}
+                            label="Completed"
+                            color="success"
                             variant="outlined"
                             sx={{ fontSize: 11, height: 22 }}
                           />
