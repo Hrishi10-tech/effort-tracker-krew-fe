@@ -18,6 +18,7 @@ interface AttendanceRow {
   totalHrs: string;
 }
 
+
 const SHIFT_MINUTES = 9 * 60; 
 
 const DAY_SHORT = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];

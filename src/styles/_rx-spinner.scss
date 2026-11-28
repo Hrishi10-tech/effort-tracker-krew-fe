@@ -68,9 +68,7 @@
   animation: rxs-draw 1.6s ease-in-out infinite;
 }
 
-// Inside the ring, with room to breathe — a mark that touches the stroke reads
-// as cramped at every size. The wrapper carries the motion so the sheen can be
-// clipped to the mark's box without inheriting its transform twice.
+
 .rxs__markWrap {
   position: relative;
   display: flex;

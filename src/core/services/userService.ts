@@ -12,10 +12,6 @@ export type TaskListFilters = {
   room_id?: string;
   group_id?: string;
 };
-
-// The list is asked for a calendar day, but sent as an ISO (UTC) timestamp. Local
-// midnight (what the date picker yields) lands on the previous UTC day east of
-// Greenwich, e.g. 2 Sep 00:00 IST -> 1 Sep 18:30Z. Local noon keeps the same day.
 const dayParam = (date: Date) =>
   new Date(date.getFullYear(), date.getMonth(), date.getDate(), 12).toISOString();
 
