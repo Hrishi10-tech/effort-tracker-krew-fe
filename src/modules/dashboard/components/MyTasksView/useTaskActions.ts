@@ -225,6 +225,33 @@ export function useTaskActions({
     }
   };
 
+  /** Deletes every task of every row, carrying on past refusals. Returns how many went. */
+  const handleRowsDelete = async (rows: GroupedTask[]): Promise<number> => {
+    const ids = rows.flatMap((r) => r.tasks.map((t) => String(t.id)));
+    setDeletingRow(true);
+    let gone = 0;
+    let firstError: unknown = null;
+    for (const id of ids) {
+      try {
+        await deleteTask(id);
+        gone += 1;
+      } catch (error: unknown) {
+        firstError ??= error;
+      }
+    }
+    setDeletingRow(false);
+    showSnackbar(
+      firstError
+        ? {
+            message: partialFailureMessage("Deleted", gone, ids.length, firstError, "Failed to delete tasks"),
+            severity: gone ? "warning" : "error",
+          }
+        : { message: gone === 1 ? "1 task deleted" : `${gone} tasks deleted`, severity: "success" }
+    );
+    await reloadTasks();
+    return gone;
+  };
+
   const handleSubtasksAdd = async (
     parentId: string,
     rows: AddSubtaskInput[],
@@ -281,6 +308,7 @@ export function useTaskActions({
     handleTaskExtend,
     handleTaskDelete,
     handleRowDelete,
+    handleRowsDelete,
     handleSubtasksAdd,
   };
 }

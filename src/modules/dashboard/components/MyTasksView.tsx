@@ -43,6 +43,8 @@ import ViewToolbar from "./MyTasksView/ViewToolbar";
 import CreateTaskPanel from "./MyTasksView/CreateTaskPanel";
 import { Dialog } from "@mui/material";
 import BulkTaskImport from "../../sp/components/Create/CreateTask/BulkTaskImport";
+import { BulkDeleteBar } from "./MyTasksView/BulkDelete";
+import { useRowSelection } from "./MyTasksView/useRowSelection";
 import type {
   GroupedTask,
   MyTasksViewProps,
@@ -243,6 +245,11 @@ export default function MyTasksView({
     customGroups,
   });
 
+  // A room's list can delete several tasks at once.
+  const listRows = groupTasks(tasks, isManagerView, getUserName);
+  const selection = useRowSelection(listRows, (row) => Boolean(roomId) && mayDeleteRow(row));
+  const listColumns = roomId ? [selection.column, ...taskColumns] : taskColumns;
+
   const changeDate = (next: Date | ((d: Date) => Date)) => {
     setSelectedDate(next);
     setPage(1);
@@ -382,12 +389,20 @@ export default function MyTasksView({
           ) : loading ? (
             <SpinLoader isLoading />
           ) : (
-            <TableList<GroupedTask>
-              columns={taskColumns}
-              data={groupTasks(tasks, isManagerView, getUserName)}
-              pagination={{ currentPage: page, totalPages, onPageChange: (p) => setPage(p) }}
-              emptyMessage={emptyMessage}
-            />
+            <>
+              <BulkDeleteBar
+                chosen={selection.chosen}
+                busy={actions.deletingRow}
+                onClear={selection.clear}
+                onDelete={actions.handleRowsDelete}
+              />
+              <TableList<GroupedTask>
+                columns={listColumns}
+                data={listRows}
+                pagination={{ currentPage: page, totalPages, onPageChange: (p) => setPage(p) }}
+                emptyMessage={emptyMessage}
+              />
+            </>
           )}
           </motion.div>
           </AnimatePresence>

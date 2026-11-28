@@ -2,7 +2,7 @@ import type React from "react";
 
 export type Column<T> = {
   key: string;
-  header: string;
+  header: React.ReactNode;
   render: (row: T) => React.ReactNode;
   width?: string | number;
 };
@@ -10,7 +10,7 @@ export type Column<T> = {
 export interface TableListProps<T> {
   columns: {
     key: string;
-    header: string;
+    header: React.ReactNode;
     render: (row: T) => React.ReactNode;
     width?: string | number;
   }[];

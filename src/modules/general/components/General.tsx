@@ -38,6 +38,8 @@ import { taskPermissions } from "../../dashboard/components/MyTasksView/permissi
 import { buildTaskColumns } from "../../dashboard/components/MyTasksView/taskColumns";
 import { useTaskActions } from "../../dashboard/components/MyTasksView/useTaskActions";
 import ViewToolbar from "../../dashboard/components/MyTasksView/ViewToolbar";
+import { BulkDeleteBar } from "../../dashboard/components/MyTasksView/BulkDelete";
+import { useRowSelection } from "../../dashboard/components/MyTasksView/useRowSelection";
 import type { GroupedTask, PanelTab } from "../../dashboard/components/MyTasksView/types";
 import type { TaskGroup } from "../../dashboard/types";
 import { OptionSelect } from "../../settings/components/TaskReports/ReportConfig";
@@ -263,7 +265,9 @@ export default function General() {
       />
     ),
   };
+  const selection = useRowSelection(rows, mayDeleteRow);
   const columns = [
+    selection.column,
     nameColumn,
     ...placeColumns,
     ...taskColumns.slice(1).filter((c) => c.key !== "assignedTo"),
@@ -482,12 +486,20 @@ export default function General() {
       {loading ? (
         <SpinLoader isLoading />
       ) : (
-        <TableList<GroupedTask>
-          columns={columns}
-          data={rows}
-          itemsPerPage={ITEMS_PER_PAGE}
-          emptyMessage={`No tasks found for ${formatDateLabel(selectedDate)}`}
-        />
+        <>
+          <BulkDeleteBar
+            chosen={selection.chosen}
+            busy={actions.deletingRow}
+            onClear={selection.clear}
+            onDelete={actions.handleRowsDelete}
+          />
+          <TableList<GroupedTask>
+            columns={columns}
+            data={rows}
+            itemsPerPage={ITEMS_PER_PAGE}
+            emptyMessage={`No tasks found for ${formatDateLabel(selectedDate)}`}
+          />
+        </>
       )}
 
       <TaskDetailPanel
