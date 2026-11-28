@@ -95,6 +95,12 @@ listTask: (url: string, date: Date | null, _id: string, _role: string, filters?:
     });
   },
 
+  bulkDeleteTasks: (url: string, data: { ids: string[] }) => {
+    return apiservice.post(url, data, {
+      headers: { "Content-Type": "application/json" },
+    });
+  },
+
   createSubtask: (url: string, data: Record<string, unknown>) => {
     return apiservice.post(url, data, {
       headers: { "Content-Type": "application/json" },

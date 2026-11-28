@@ -168,6 +168,19 @@ export const deleteTask = async (taskId: string): Promise<DeleteTaskResult> => {
 };
 
 
+export type BulkDeleteResult = {
+  deleted: number;
+  deleted_subtasks: number;
+  deleted_ids: string[];
+  failed: { id: string; message: string }[];
+};
+
+/** Deletes several tasks in one request; refused ones come back in `failed`. */
+export const bulkDeleteTasks = async (ids: string[]): Promise<BulkDeleteResult> => {
+  const response = await userServiceMethood.bulkDeleteTasks("/tasks/bulk-delete", { ids });
+  return response.data?.data as BulkDeleteResult;
+};
+
 export const addTaskComment = async (taskId: string, body: string) => {
   const response = await userServiceMethood.createTaskComment("/task-comment", {
     task_id: taskId,

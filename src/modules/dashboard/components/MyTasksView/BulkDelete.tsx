@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 
 import Dialoge from "../../../../presentation/Dialog";
+import SpinLoader from "../../../../presentation/SpinLoader";
 import type { GroupedTask } from "./types";
 
 /** The header checkbox: on, off, or part of the rows picked. */
@@ -78,12 +79,13 @@ export function BulkDeleteBar({
         confirmLabel="Yes, delete"
         onClose={() => setConfirming(false)}
         onConfirm={() => {
-          void onDelete(chosen).finally(() => {
-            setConfirming(false);
-            onClear();
-          });
+          // The dialog steps aside so the Rx loader shows while the delete runs.
+          setConfirming(false);
+          void onDelete(chosen).finally(onClear);
         }}
       />
+
+      <SpinLoader isLoading={busy} label={`Deleting ${label}…`} />
     </>
   );
 }
