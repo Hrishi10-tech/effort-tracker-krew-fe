@@ -25,10 +25,7 @@ export const ROLE_LABELS: Record<string, string> = {
   USER: "Team Member",
   DEVLOPER: "Developer",
 };
-
 const icon = (El: ElementType) => <El size={15} />;
-
-/** SP and AM share the same menu; only the base path and the people page differ. */
 const adminSections = (base: string, people: NavItem, withGeneral = false): NavSection[] => [
   {
     title: "Main",
