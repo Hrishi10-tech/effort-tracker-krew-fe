@@ -15,6 +15,18 @@ export const isTaskRunning = (task: {
   return Number.isNaN(end) ? true : end < start;
 };
 
+// In progress with its session already closed: the login carry-over stopped
+// the clock on a previous day's row (banked at the 8h cap) and copied the task
+// into today. The row is history now — nothing to run, nothing to act on.
+export const isCarriedOver = (task: {
+  status?: string | null;
+  start_time?: string | null;
+  end_time?: string | null;
+}): boolean => {
+  const s = (task.status || "").toLowerCase().replace(/[\s-]+/g, "_");
+  return s === "in_progress" && !!task.start_time && !isTaskRunning(task);
+};
+
 export const hasTrackedTime = (task: {
   status?: string | null;
   start_time?: string | null;

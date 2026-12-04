@@ -4,6 +4,7 @@ import CheckRoundedIcon from "@mui/icons-material/CheckRounded";
 import StopRoundedIcon from "@mui/icons-material/StopRounded";
 import type { taskList } from "../../../user/types";
 import { assigneeIdOf } from "../../../../shared/utils/subtasks";
+import { isCarriedOver } from "../../../../shared/utils/taskTime";
 import { normalize } from "./tdpUtils";
 
 export interface RowActionContext {
@@ -42,7 +43,7 @@ export default function RowAction({
     );
   }
 
-  if (!rowOwns) return null;
+  if (!rowOwns || isCarriedOver(row)) return null;
 
   if (st === "in_progress") {
     return (

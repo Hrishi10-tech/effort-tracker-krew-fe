@@ -42,6 +42,8 @@ const isDone = (status?: string) => {
 export function buildTaskColumns(ctx: ColumnContext): Column<GroupedTask>[] {
   const actionProps = (row: GroupedTask) => ({
     status: row.status,
+    startTime: taskTiming(row).startTime,
+    endTime: taskTiming(row).endTime,
     owns: ctx.ownsAllTasks(row),
     busy: !!ctx.quickBusy[row.key],
     onStart: () => ctx.onQuickStatus(row, "in_progress"),
