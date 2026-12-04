@@ -16,6 +16,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { FiChevronDown } from "react-icons/fi";
 import type { TableListProps } from "./types";
 import { usePagination } from "../../hooks/usePagination";
+import { pageNumbers } from "../../utils/pageNumbers";
 
 const EXPAND_EASE = [0.22, 1, 0.3, 1] as const;
 
@@ -200,15 +201,21 @@ function TableList<T>({
               Prev
             </CPaginationItem>
 
-            {[...Array(totalPages)].map((_, i) => (
-              <CPaginationItem
-                key={i}
-                active={i + 1 === currentPage}
-                onClick={() => onPageChange(i + 1)}
-              >
-                {i + 1}
-              </CPaginationItem>
-            ))}
+            {pageNumbers(currentPage, totalPages).map((item) =>
+              typeof item === "number" ? (
+                <CPaginationItem
+                  key={item}
+                  active={item === currentPage}
+                  onClick={() => onPageChange(item)}
+                >
+                  {item}
+                </CPaginationItem>
+              ) : (
+                <CPaginationItem key={item} disabled>
+                  …
+                </CPaginationItem>
+              )
+            )}
 
             <CPaginationItem
               disabled={currentPage === totalPages}

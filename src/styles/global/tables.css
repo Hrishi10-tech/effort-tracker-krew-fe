@@ -160,6 +160,7 @@
 }
 
 .pagination-left {
+  white-space: nowrap;
   font-size: 13px;
   color: var(--text-muted);
 }

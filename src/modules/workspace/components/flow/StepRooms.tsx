@@ -12,6 +12,7 @@ import PeopleAltOutlinedIcon from "@mui/icons-material/PeopleAltOutlined";
 import MoreVertIcon from "@mui/icons-material/MoreVert";
 
 import SpinLoader from "../../../../presentation/SpinLoader";
+import { pageNumbers } from "../../../../shared/utils/pageNumbers";
 import { MAX } from "./constants";
 import { SectionHead } from "./FlowParts";
 import type { WorkspaceFlowState } from "./useWorkspaceFlow";
@@ -85,16 +86,22 @@ export default function StepRooms({ f }: { f: WorkspaceFlowState }) {
             >
               Prev
             </CPaginationItem>
-            {[...Array(projectPages)].map((_, i) => (
-              <CPaginationItem
-                key={i}
-                active={projectPage === i + 1}
-                disabled={loadingProjects}
-                onClick={() => void loadProjects(i + 1)}
-              >
-                {i + 1}
-              </CPaginationItem>
-            ))}
+            {pageNumbers(projectPage, projectPages).map((item) =>
+              typeof item === "number" ? (
+                <CPaginationItem
+                  key={item}
+                  active={projectPage === item}
+                  disabled={loadingProjects}
+                  onClick={() => void loadProjects(item)}
+                >
+                  {item}
+                </CPaginationItem>
+              ) : (
+                <CPaginationItem key={item} disabled>
+                  …
+                </CPaginationItem>
+              )
+            )}
             <CPaginationItem
               disabled={projectPage === projectPages || loadingProjects}
               onClick={() => void loadProjects(projectPage + 1)}
