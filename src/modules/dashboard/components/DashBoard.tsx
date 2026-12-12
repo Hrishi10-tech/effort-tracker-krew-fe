@@ -20,6 +20,7 @@ import type { AppDispatch } from "../../../store/configureStore";
 import MyTasksView from "./MyTasksView";
 import ProfileView from "../../../presentation/ProfilePanel";
 import DashboardOverview from "./DashboardOverview";
+import UserOverview from "./UserOverview";
 import { WeeklyProgressChart, MyActiveTasks } from "./UserWidgets";
 
 ChartJS.register(
@@ -160,6 +161,8 @@ const UserDashboard = () => {
             </div>
 
             {isManager && <DashboardOverview role={role} userId={String(id)} />}
+
+            {!isManager && <UserOverview />}
 
             {!isManager && (
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">

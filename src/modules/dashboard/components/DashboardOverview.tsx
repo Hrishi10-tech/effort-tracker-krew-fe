@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
+import { CPagination, CPaginationItem } from "@coreui/react";
 import {
   Bar,
   BarChart,
@@ -10,25 +11,33 @@ import {
   XAxis,
 } from "recharts";
 import {
-  FiActivity,
   FiCheckCircle,
   FiClipboard,
   FiClock,
   FiLoader,
   FiPauseCircle,
+  FiShare2,
 } from "react-icons/fi";
 
 import {
   fetchRecentActivity,
   fetchTaskCompletionTrend,
+  fetchTasksByProject,
   fetchTeamPerformance,
-  fetchUpcomingDeadlines,
+  fetchTeamPerformancePage,
   fetfchTaskCount,
   type ActivityItem,
-  type DeadlineItem,
   type TeamMemberStats,
+  type TasksByProject,
+  type TeamPerformancePage,
 } from "../../../core/actions/spAction";
 import RxSpinner from "../../../presentation/RxSpinner";
+import { Card, CountUp, Empty, Loading } from "./overviewParts";
+import { TOOLTIP_STYLE, initials, pct } from "./overviewUtils";
+import SpInsights from "./SpInsights";
+import { ActivityCard } from "./overviewCharts";
+import MemberStatsModal from "./MemberStatsModal";
+import { pageNumbers } from "../../../shared/utils/pageNumbers";
 
 type Counts = {
   totalTasks: number;
@@ -46,81 +55,38 @@ const NO_COUNTS: Counts = {
   totalHours: "00:00",
 };
 
-const TEAM_PREVIEW = 6;
+// The project pie has five violet steps: four projects, then "Other".
+const PROJECT_SLICES = 5;
+const TEAM_PAGE_SIZE = 10;
+const TEAM_LOADER_MIN_MS = 350;
+const NO_TEAM_PAGE: TeamPerformancePage = { members: [], totalRecords: 0, totalPages: 0, currentPage: 1 };
 
-const TOOLTIP_STYLE = {
-  background: "var(--bg-card)",
-  border: "1px solid var(--border-light)",
-  borderRadius: 10,
-  fontSize: 12,
-  color: "var(--text-primary)",
-};
+type Section = "counts" | "trend" | "activity" | "team" | "teamPage" | "projects";
 
-const initials = (name: string) =>
-  name
-    .split(/\s+/)
-    .filter(Boolean)
-    .map((p) => p[0])
-    .join("")
-    .slice(0, 2)
-    .toUpperCase();
-
-const timeAgo = (iso: string) => {
-  const mins = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
-  if (!Number.isFinite(mins)) return "";
-  if (mins < 1) return "now";
-  if (mins < 60) return `${mins}m`;
-  if (mins < 1440) return `${Math.round(mins / 60)}h`;
-  return `${Math.round(mins / 1440)}d`;
-};
-
-const pct = (part: number, whole: number) => (whole ? Math.round((part / whole) * 100) : 0);
-
-function Card({
-  title,
-  aside,
-  className = "",
-  children,
-}: {
-  title: string;
-  aside?: React.ReactNode;
-  className?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <section className={`dso-card ${className}`}>
-      <header className="dso-card__head">
-        <h3>{title}</h3>
-        {aside}
-      </header>
-      {children}
-    </section>
-  );
-}
-
-const Empty = ({ text }: { text: string }) => <p className="dso-empty">{text}</p>;
-
-const Loading = () => (
-  <div className="dso-loading">
-    <RxSpinner size={56} fullscreen={false} />
-  </div>
-);
-
-type Section = "counts" | "trend" | "activity" | "deadlines" | "team";
-
-/** The manager Overview: counts, status split, trend, activity, deadlines, team. */
+/** The manager Overview: counts, status split, trend, activity, team. */
 export default function DashboardOverview({ role, userId }: { role: string; userId: string }) {
   const [counts, setCounts] = useState<Counts>(NO_COUNTS);
   const [trend, setTrend] = useState<{ month: string; completed: number }[]>([]);
   const [activity, setActivity] = useState<ActivityItem[]>([]);
-  const [deadlines, setDeadlines] = useState<DeadlineItem[]>([]);
+  // The whole team feeds SP's charts; the Team performance list pages through
+  // the server ten at a time.
   const [team, setTeam] = useState<TeamMemberStats[]>([]);
-  const [showAllTeam, setShowAllTeam] = useState(false);
+  const [projects, setProjects] = useState<TasksByProject>({ total: 0, projects: [] });
+  const [teamPage, setTeamPage] = useState(1);
+  const [teamList, setTeamList] = useState<TeamPerformancePage>(NO_TEAM_PAGE);
+  // SP and AM open a person's numbers from their Team performance row.
+  const [openMember, setOpenMember] = useState<TeamMemberStats | null>(null);
   // Each card waits only on its own request.
   const [pending, setPending] = useState<Set<Section>>(
-    () => new Set<Section>(["counts", "trend", "activity", "deadlines", "team"])
+    () => new Set<Section>(["counts", "trend", "activity", "team", "teamPage", "projects"])
   );
   const waiting = (s: Section) => pending.has(s);
+  const settle = (section: Section) =>
+    setPending((p) => {
+      const next = new Set(p);
+      next.delete(section);
+      return next;
+    });
 
   useEffect(() => {
     let alive = true;
@@ -131,12 +97,7 @@ export default function DashboardOverview({ role, userId }: { role: string; user
         })
         .catch(() => undefined)
         .finally(() => {
-          if (alive)
-            setPending((p) => {
-              const next = new Set(p);
-              next.delete(section);
-              return next;
-            });
+          if (alive) settle(section);
         });
     const today = new Date().toISOString().split("T")[0];
     void load("counts", fetfchTaskCount(today, role, Number(userId)), (res) => {
@@ -144,12 +105,36 @@ export default function DashboardOverview({ role, userId }: { role: string; user
     });
     void load("trend", fetchTaskCompletionTrend(), setTrend);
     void load("activity", fetchRecentActivity(), setActivity);
-    void load("deadlines", fetchUpcomingDeadlines(), setDeadlines);
-    void load("team", fetchTeamPerformance(), setTeam);
+    // SP's and AM's charts need every person at once.
+    const charts = role === "SP" || role === "AM";
+    void load("team", charts ? fetchTeamPerformance() : Promise.resolve([]), setTeam);
+    if (charts) void load("projects", fetchTasksByProject(PROJECT_SLICES - 1), setProjects);
+    else settle("projects");
     return () => {
       alive = false;
     };
   }, [role, userId]);
+
+  useEffect(() => {
+    let alive = true;
+    setPending((p) => new Set(p).add("teamPage"));
+    const started = Date.now();
+    fetchTeamPerformancePage(teamPage, TEAM_PAGE_SIZE)
+      .then((res) => {
+        if (alive && res) setTeamList(res);
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        // Hold the loader long enough to be seen, even on a quick page.
+        const left = TEAM_LOADER_MIN_MS - (Date.now() - started);
+        setTimeout(() => {
+          if (alive) settle("teamPage");
+        }, Math.max(left, 0));
+      });
+    return () => {
+      alive = false;
+    };
+  }, [role, userId, teamPage]);
 
   const status = [
     { key: "done", label: "Completed", value: counts.completed, color: "var(--chart-done)" },
@@ -165,27 +150,25 @@ export default function DashboardOverview({ role, userId }: { role: string; user
     { label: "Hours", value: counts.totalHours, icon: <FiClock />, tone: "pink" },
   ];
 
+  const isSP = role === "SP";
+  // AM gets SP's dashboard.
+  const rich = isSP || role === "AM";
   const recentMonths = trend.slice(-6);
-  const ranked = useMemo(
-    () =>
-      [...team].sort(
-        (a, b) =>
-          b.efficiency - a.efficiency ||
-          b.completed + b.inProgress + b.yetToStart - (a.completed + a.inProgress + a.yetToStart)
-      ),
-    [team]
-  );
-  const shownTeam = showAllTeam ? ranked : ranked.slice(0, TEAM_PREVIEW);
+  const shownTeam = teamList.members;
+  const teamPages = teamList.totalPages;
+  const teamTotal = teamList.totalRecords;
+  // The page whose rows are on screen; it trails teamPage while the next loads.
+  const shownPage = teamList.currentPage;
 
   return (
-    <div className="dso">
+    <div className={rich ? "dso dso--enter" : "dso"}>
       <div className="dso-tiles">
         {tiles.map((t) => (
-          <div key={t.label} className={`dso-tile dso-tile--${t.tone}`}>
+          <div key={t.label} className={`dso-tile dso-tile--${rich ? "violet" : t.tone}`}>
             <span className="dso-tile__icon">{t.icon}</span>
             <div>
               <p className="dso-tile__value">
-                {waiting("counts") ? <span className="dso-tile__skeleton" /> : t.value}
+                {waiting("counts") ? <span className="dso-tile__skeleton" /> : rich ? <CountUp value={t.value} /> : t.value}
               </p>
               <p className="dso-tile__label">{t.label}</p>
             </div>
@@ -193,51 +176,59 @@ export default function DashboardOverview({ role, userId }: { role: string; user
         ))}
       </div>
 
-      <div className="dso-grid">
-        <Card title="Task status">
-          {waiting("counts") ? (
-            <Loading />
-          ) : counts.totalTasks ? (
-            <div className="dso-status">
-              <div className="dso-status__chart">
-                <ResponsiveContainer width="100%" height="100%">
-                  <PieChart>
-                    <Pie
-                      data={status}
-                      dataKey="value"
-                      nameKey="label"
-                      innerRadius="68%"
-                      outerRadius="100%"
-                      paddingAngle={2}
-                      stroke="none"
-                    >
-                      {status.map((s) => (
-                        <Cell key={s.key} fill={s.color} />
-                      ))}
-                    </Pie>
-                    <Tooltip contentStyle={TOOLTIP_STYLE} />
-                  </PieChart>
-                </ResponsiveContainer>
-                <div className="dso-status__center">
-                  <strong>{counts.totalTasks}</strong>
-                  <span>tasks</span>
-                </div>
-              </div>
-              <ul className="dso-legend">
-                {status.map((s) => (
-                  <li key={s.key}>
-                    <span className="dso-dot" style={{ background: s.color }} />
-                    <span className="dso-legend__label">{s.label}</span>
-                    <span className="dso-legend__value">{pct(s.value, counts.totalTasks)}%</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ) : (
-            <Empty text="No tasks yet" />
-          )}
-        </Card>
+      {rich && (
+        <SpInsights counts={counts} trend={trend} team={team} projects={projects} waiting={waiting} />
+      )}
 
+      <div className="dso-grid">
+        {/* SP and AM see task status in their Tasks overview card. */}
+        {!rich && (
+          <Card title="Task status">
+            {waiting("counts") ? (
+              <Loading />
+            ) : counts.totalTasks ? (
+              <div className="dso-status">
+                <div className="dso-status__chart">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart>
+                      <Pie
+                        data={status}
+                        dataKey="value"
+                        nameKey="label"
+                        innerRadius="68%"
+                        outerRadius="100%"
+                        paddingAngle={2}
+                        stroke="none"
+                      >
+                        {status.map((s) => (
+                          <Cell key={s.key} fill={s.color} />
+                        ))}
+                      </Pie>
+                      <Tooltip contentStyle={TOOLTIP_STYLE} />
+                    </PieChart>
+                  </ResponsiveContainer>
+                  <div className="dso-status__center">
+                    <strong>{counts.totalTasks}</strong>
+                    <span>tasks</span>
+                  </div>
+                </div>
+                <ul className="dso-legend">
+                  {status.map((s) => (
+                    <li key={s.key}>
+                      <span className="dso-dot" style={{ background: s.color }} />
+                      <span className="dso-legend__label">{s.label}</span>
+                      <span className="dso-legend__value">{pct(s.value, counts.totalTasks)}%</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : (
+              <Empty text="No tasks yet" />
+            )}
+          </Card>
+        )}
+
+        {!rich && (
         <Card title="Completed per month">
           {waiting("trend") ? (
             <Loading />
@@ -263,97 +254,121 @@ export default function DashboardOverview({ role, userId }: { role: string; user
             <Empty text="Nothing completed yet" />
           )}
         </Card>
+        )}
 
-        <Card title="Recent activity" aside={<FiActivity className="dso-card__icon" />}>
-          {waiting("activity") ? (
-            <Loading />
-          ) : activity.length ? (
-            <ul className="dso-feed">
-              {activity.map((a, i) => (
-                <li key={`${a.time}-${i}`}>
-                  <span className="dso-avatar">{initials(a.user)}</span>
-                  <p className="dso-feed__text">
-                    <b>{a.user}</b> {a.action} <span title={a.task}>{a.task}</span>
-                  </p>
-                  <time className="dso-feed__time">{timeAgo(a.time)}</time>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <Empty text="No activity yet" />
-          )}
-        </Card>
-
-        <Card title="Upcoming deadlines">
-          {waiting("deadlines") ? (
-            <Loading />
-          ) : deadlines.length ? (
-            <ul className="dso-deadlines">
-              {deadlines.map((d, i) => (
-                <li key={`${d.task}-${i}`}>
-                  <div className="dso-deadlines__main">
-                    <p title={d.task}>{d.task}</p>
-                    <span>{d.project}</span>
-                  </div>
-                  <span
-                    className={`dso-pill ${
-                      d.daysLeft <= 1 ? "dso-pill--red" : d.daysLeft <= 3 ? "dso-pill--amber" : ""
-                    }`}
-                  >
-                    {d.daysLeft <= 0 ? "Today" : `${d.daysLeft}d`}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <Empty text="No upcoming deadlines" />
-          )}
-        </Card>
+        <ActivityCard activity={activity} waiting={waiting("activity")} className={rich ? "dso-span-all" : ""} />
       </div>
 
       <Card
         title="Team performance"
         className="dso-team"
-        aside={
-          ranked.length > TEAM_PREVIEW && (
-            <button type="button" className="dso-link" onClick={() => setShowAllTeam((v) => !v)}>
-              {showAllTeam ? "Show less" : `View all ${ranked.length}`}
-            </button>
-          )
-        }
+        aside={teamTotal > 0 && <span className="dso-count">{teamTotal} members</span>}
       >
-        {waiting("team") ? (
+        {waiting("teamPage") && !shownTeam.length ? (
           <Loading />
         ) : shownTeam.length ? (
-          <ul className="dso-team__list">
-            {shownTeam.map((m) => {
-              const total = m.completed + m.inProgress + m.yetToStart;
-              return (
-                <li key={m.userId}>
-                  <span className="dso-avatar">{initials(m.name)}</span>
-                  <div className="dso-team__who">
-                    <p>{m.name}</p>
-                    <span>
-                      {total} tasks · {m.totalHours}h
-                    </span>
-                  </div>
-                  <div
-                    className="dso-team__bar"
-                    title={`${m.completed} done · ${m.inProgress} in progress · ${m.yetToStart} to start`}
+          // On a page change the current page stays put, dimmed, under the loader.
+          <div className={`dso-team__body${waiting("teamPage") ? " is-loading" : ""}`} aria-busy={waiting("teamPage")}>
+            {waiting("teamPage") && (
+              <div className="dso-team__overlay">
+                <RxSpinner size={56} fullscreen={false} />
+              </div>
+            )}
+            <ul className="dso-team__list">
+              {shownTeam.map((m) => {
+                const total = m.completed + m.inProgress + m.yetToStart;
+                return (
+                  <li
+                    key={m.userId}
+                    {...(rich && {
+                      className: "dso-team__row--open",
+                      role: "button",
+                      tabIndex: 0,
+                      title: `See ${m.name}'s numbers`,
+                      onClick: () => setOpenMember(m),
+                      onKeyDown: (e: React.KeyboardEvent) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          setOpenMember(m);
+                        }
+                      },
+                    })}
                   >
-                    <span style={{ width: `${pct(m.completed, total)}%`, background: "var(--chart-done)" }} />
-                    <span style={{ width: `${pct(m.inProgress, total)}%`, background: "var(--chart-progress)" }} />
-                    <span style={{ width: `${pct(m.yetToStart, total)}%`, background: "var(--chart-pending)" }} />
-                  </div>
-                  <strong className="dso-team__score">{m.efficiency}%</strong>
-                </li>
-              );
-            })}
-          </ul>
+                    <span className="dso-avatar">{initials(m.name)}</span>
+                    <div className="dso-team__who">
+                      <p>
+                        <b title={m.name}>{m.name}</b>
+                        {m.isShared && (
+                          <span className="dso-team__shared" title="Shared user" aria-label="Shared user">
+                            <FiShare2 />
+                          </span>
+                        )}
+                      </p>
+                      <span>
+                        {total} tasks · {m.totalHours}h
+                      </span>
+                    </div>
+                    <div
+                      className="dso-team__bar"
+                      title={`${m.completed} done · ${m.inProgress} in progress · ${m.yetToStart} to start`}
+                    >
+                      <span style={{ width: `${pct(m.completed, total)}%`, background: "var(--chart-done)" }} />
+                      <span style={{ width: `${pct(m.inProgress, total)}%`, background: "var(--chart-progress)" }} />
+                      <span style={{ width: `${pct(m.yetToStart, total)}%`, background: "var(--chart-pending)" }} />
+                    </div>
+                    <strong className="dso-team__score">{m.efficiency}%</strong>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
         ) : (
           <Empty text="No team members yet" />
         )}
+
+        {teamPages > 1 && (
+          <div className="advanced-pagination dso-team__pager">
+            <div className="pagination-left">
+              Showing {(shownPage - 1) * TEAM_PAGE_SIZE + 1}–{Math.min(shownPage * TEAM_PAGE_SIZE, teamTotal)} of{" "}
+              {teamTotal}
+            </div>
+            <CPagination size="sm">
+              <CPaginationItem disabled={teamPage === 1 || waiting("teamPage")} onClick={() => setTeamPage(teamPage - 1)}>
+                Prev
+              </CPaginationItem>
+              {pageNumbers(teamPage, teamPages).map((item) =>
+                typeof item === "number" ? (
+                  <CPaginationItem
+                    key={item}
+                    active={teamPage === item}
+                    disabled={waiting("teamPage")}
+                    onClick={() => setTeamPage(item)}
+                  >
+                    {item}
+                  </CPaginationItem>
+                ) : (
+                  <CPaginationItem key={item} disabled>
+                    …
+                  </CPaginationItem>
+                )
+              )}
+              <CPaginationItem
+                disabled={teamPage === teamPages || waiting("teamPage")}
+                onClick={() => setTeamPage(teamPage + 1)}
+              >
+                Next
+              </CPaginationItem>
+            </CPagination>
+          </div>
+        )}
       </Card>
+
+      <MemberStatsModal
+        member={openMember}
+        rank={openMember ? (shownPage - 1) * TEAM_PAGE_SIZE + shownTeam.indexOf(openMember) + 1 : 0}
+        teamSize={teamTotal}
+        onClose={() => setOpenMember(null)}
+      />
     </div>
   );
 }

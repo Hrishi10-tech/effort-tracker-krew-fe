@@ -17,6 +17,7 @@ const RoomDetail=React.lazy(()=>import('../../modules/workspace/components/RoomD
 const RoomMemberTasks=React.lazy(()=>import('../../modules/workspace/components/RoomMemberTasks'))
 const General=React.lazy(()=>import('../../modules/general/components/General'))
 const RxSpinnerPreview=React.lazy(()=>import('../../presentation/RxSpinnerPreview'))
+const Credentials=React.lazy(()=>import('../../modules/credentials/components/Credentials'))
 const routes = [
   {
     path: '/sp/dashboard',
@@ -82,6 +83,12 @@ const routes = [
     path: '/:role/rxspinner',
     name: 'RX Spinner',
     element: RxSpinnerPreview,
+    roles: ['SP', 'AM', 'USER', 'DEVLOPER'],
+  },
+  {
+    path: '/:role/credentials',
+    name: 'Credentials',
+    element: Credentials,
     roles: ['SP', 'AM', 'USER', 'DEVLOPER'],
   },
   {

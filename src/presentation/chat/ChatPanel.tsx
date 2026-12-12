@@ -1,0 +1,519 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { AnimatePresence, motion } from "framer-motion";
+import { FiMessageCircle, FiX } from "react-icons/fi";
+
+import { useAppSelector } from "../../store/configureStore";
+import {
+  chatSocket,
+  closeChatSocket,
+  fetchChatContact,
+  fetchChatContacts,
+  fetchChatMessages,
+  fetchChatUnreadCount,
+  fetchOnline,
+  markChatRead,
+  sendChatMessage,
+  sendTyping,
+  type ChatContact,
+  type ChatMessage,
+} from "../../core/actions/chatAction";
+import ChatContactList from "./ChatContactList";
+import ChatConversation, { type LocalMessage, type Thread } from "./ChatConversation";
+import ChatToasts, { type ChatToast } from "./ChatToasts";
+import { ROLE_NAMES, initialsOf } from "./chatUtils";
+
+// How long "typing…" lasts if the "stopped" event never comes.
+const TYPING_TTL_MS = 6000;
+const SEARCH_DEBOUNCE_MS = 300;
+const TOAST_MS = 7000;
+const MAX_TOASTS = 3;
+
+const canNotify = () => typeof window !== "undefined" && "Notification" in window;
+
+type ContactPages = { items: ChatContact[]; page: number; hasMore: boolean; loading: boolean; loadingMore: boolean };
+
+const NO_PAGES: ContactPages = { items: [], page: 0, hasMore: false, loading: true, loadingMore: false };
+
+const newClientId = () => `c_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+
+/**
+ * The header's chat button, the people drawer on the right, and the small
+ * conversation window that opens beside it.
+ */
+export default function ChatPanel() {
+  const me = String(useAppSelector((state) => state.user.user?.id ?? ""));
+
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState<ChatContact | null>(null);
+  const [people, setPeople] = useState<ContactPages>(NO_PAGES);
+  const [search, setSearch] = useState("");
+  const [threads, setThreads] = useState<Record<string, Thread>>({});
+  const [online, setOnline] = useState<Set<string>>(new Set());
+  const [typing, setTyping] = useState<Record<string, boolean>>({});
+  const [unread, setUnread] = useState(0);
+  const [connected, setConnected] = useState(true);
+  const [toasts, setToasts] = useState<ChatToast[]>([]);
+
+  // The socket handlers outlive renders; they read these.
+  const activeRef = useRef<string | null>(null);
+  const searchRef = useRef("");
+  const typingTimers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+  // Only the newest people request may land.
+  const peopleRequest = useRef(0);
+  activeRef.current = active?.id ?? null;
+  searchRef.current = search.trim();
+
+  const dismissToast = useCallback((id: string) => setToasts((t) => t.filter((x) => x.id !== id)), []);
+
+  // One popup per person: a newer message replaces their older popup.
+  const pushToast = useCallback(
+    (contactId: string, name: string, body: string) => {
+      const id = `${contactId}-${Date.now()}`;
+      setToasts((t) => [...t.filter((x) => x.contactId !== contactId), { id, contactId, name, body }].slice(-MAX_TOASTS));
+      setTimeout(() => dismissToast(id), TOAST_MS);
+    },
+    [dismissToast]
+  );
+
+  const loadPeople = useCallback(async (page: number, query: string) => {
+    const request = ++peopleRequest.current;
+    setPeople((p) => (page === 1 ? { ...p, loading: true } : { ...p, loadingMore: true }));
+    try {
+      const res = await fetchChatContacts(page, query);
+      if (request !== peopleRequest.current) return;
+      setPeople((p) => {
+        // A live message can move someone up between pages; keep one row each.
+        const items = page === 1 ? res.contacts : [...p.items, ...res.contacts.filter((c) => !p.items.some((x) => x.id === c.id))];
+        return { items, page, hasMore: res.hasMore, loading: false, loadingMore: false };
+      });
+    } catch {
+      if (request === peopleRequest.current) setPeople((p) => ({ ...p, loading: false, loadingMore: false }));
+    }
+  }, []);
+
+  // A new search, or opening the drawer, starts again from the first page.
+  useEffect(() => {
+    if (!open) return;
+    const timer = setTimeout(() => void loadPeople(1, search.trim()), search ? SEARCH_DEBOUNCE_MS : 0);
+    return () => clearTimeout(timer);
+  }, [open, search, loadPeople]);
+
+  const loadMorePeople = () => {
+    if (people.hasMore && !people.loadingMore && !people.loading) void loadPeople(people.page + 1, search.trim());
+  };
+
+  const putMessage = useCallback((otherId: string, message: LocalMessage) => {
+    setThreads((all) => {
+      const thread = all[otherId];
+      if (!thread) return all;
+      const items = thread.items.filter(
+        (m) => m.id !== message.id && !(message.clientId && m.clientId === message.clientId)
+      );
+      items.push(message);
+      items.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+      return { ...all, [otherId]: { ...thread, items } };
+    });
+  }, []);
+
+  // The badge total comes back from the server, so it can't drift.
+  const refreshUnread = useCallback(() => {
+    fetchChatUnreadCount().then(setUnread).catch(() => undefined);
+  }, []);
+
+  const readNow = useCallback(
+    (otherId: string) => {
+      void markChatRead(otherId).then(refreshUnread);
+      setPeople((p) => ({ ...p, items: p.items.map((x) => (x.id === otherId ? { ...x, unread: 0 } : x)) }));
+    },
+    [refreshUnread]
+  );
+
+  // One socket for the session: messages, receipts, typing and presence.
+  useEffect(() => {
+    if (!me) return;
+    const socket = chatSocket();
+    refreshUnread();
+
+    const onConnect = () => {
+      setConnected(true);
+      fetchOnline().then((res) => res.ok && setOnline(new Set(res.online ?? [])));
+    };
+    const onDisconnect = () => setConnected(false);
+
+    const onMessage = (m: ChatMessage) => {
+      const mine = m.from === me;
+      const otherId = mine ? m.to : m.from;
+      putMessage(otherId, m);
+
+      // The conversation window is open on them and the tab is in front.
+      const viewing = activeRef.current === otherId && document.visibilityState === "visible";
+      if (!mine && viewing) void markChatRead(otherId);
+      if (!mine && !viewing) {
+        setUnread((n) => n + 1);
+        const name = m.fromName || "Someone";
+        pushToast(otherId, name, m.body);
+        // Away from the site: the system's own notification.
+        if (document.visibilityState !== "visible" && canNotify() && Notification.permission === "granted") {
+          const note = new Notification(`Message from ${name}`, { body: m.body, tag: `chat-${otherId}` });
+          note.onclick = () => {
+            window.focus();
+            openByIdRef.current(otherId, name);
+            note.close();
+          };
+        }
+      }
+      if (!mine) setTyping((t) => ({ ...t, [otherId]: false }));
+
+      const last = { body: m.body, at: m.createdAt, fromMe: mine };
+      const bump = (c: ChatContact): ChatContact => ({
+        ...c,
+        last,
+        unread: !mine && !viewing ? c.unread + 1 : c.unread,
+      });
+      setPeople((p) => {
+        const found = p.items.find((c) => c.id === otherId);
+        if (found) return { ...p, items: [bump(found), ...p.items.filter((c) => c.id !== otherId)] };
+        // Someone not on the loaded pages: fetch them and put them on top,
+        // unless a search is showing something else.
+        if (!searchRef.current) {
+          void fetchChatContact(otherId).then((c) => {
+            if (!c) return;
+            setPeople((q) => ({ ...q, items: [c, ...q.items.filter((x) => x.id !== c.id)] }));
+          });
+        }
+        return p;
+      });
+    };
+
+    const onRead = ({ by, readAt }: { by: string; readAt: string }) =>
+      setThreads((all) => {
+        const thread = all[by];
+        if (!thread) return all;
+        return {
+          ...all,
+          [by]: { ...thread, items: thread.items.map((m) => (m.from === me && !m.readAt ? { ...m, readAt } : m)) },
+        };
+      });
+
+    // Read in another of my tabs.
+    const onReadSelf = ({ with: otherId }: { with: string }) => {
+      setPeople((p) => ({ ...p, items: p.items.map((x) => (x.id === otherId ? { ...x, unread: 0 } : x)) }));
+      refreshUnread();
+    };
+
+    const onTyping = ({ from, typing: isTyping }: { from: string; typing: boolean }) => {
+      setTyping((t) => ({ ...t, [from]: isTyping }));
+      clearTimeout(typingTimers.current[from]);
+      if (isTyping) {
+        typingTimers.current[from] = setTimeout(() => setTyping((t) => ({ ...t, [from]: false })), TYPING_TTL_MS);
+      }
+    };
+
+    const onPresence = ({ userId, online: isOnline }: { userId: string; online: boolean }) =>
+      setOnline((s) => {
+        const next = new Set(s);
+        if (isOnline) next.add(userId);
+        else next.delete(userId);
+        return next;
+      });
+
+    socket.on("connect", onConnect);
+    socket.on("disconnect", onDisconnect);
+    socket.on("chat:message", onMessage);
+    socket.on("chat:read", onRead);
+    socket.on("chat:read-self", onReadSelf);
+    socket.on("chat:typing", onTyping);
+    socket.on("presence", onPresence);
+    if (socket.connected) onConnect();
+
+    const timers = typingTimers.current;
+    return () => {
+      socket.off("connect", onConnect);
+      socket.off("disconnect", onDisconnect);
+      socket.off("chat:message", onMessage);
+      socket.off("chat:read", onRead);
+      socket.off("chat:read-self", onReadSelf);
+      socket.off("chat:typing", onTyping);
+      socket.off("presence", onPresence);
+      Object.values(timers).forEach(clearTimeout);
+      closeChatSocket();
+    };
+  }, [me, putMessage, refreshUnread, pushToast]);
+
+  // Asked once, when the person first opens Messages: a click, which browsers
+  // require before they will show the prompt.
+  useEffect(() => {
+    if (open && canNotify() && Notification.permission === "default") void Notification.requestPermission();
+  }, [open]);
+
+  // Escape closes the conversation window first, then the drawer.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      if (activeRef.current) setActive(null);
+      else setOpen(false);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
+
+  // Coming back to the tab with a conversation open reads what arrived meanwhile.
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === "visible" && activeRef.current) readNow(activeRef.current);
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [readNow]);
+
+  const openConversation = async (contact: ChatContact) => {
+    setActive(contact);
+    if (contact.unread) readNow(contact.id);
+    if (threads[contact.id]) return;
+    setThreads((all) => ({
+      ...all,
+      [contact.id]: { items: [], hasMore: false, loading: true, loadingEarlier: false },
+    }));
+    try {
+      const res = await fetchChatMessages(contact.id);
+      setThreads((all) => {
+        // Anything that arrived live while the history loaded stays.
+        const live = all[contact.id]?.items ?? [];
+        const ids = new Set(res.messages.map((m) => m.id));
+        return {
+          ...all,
+          [contact.id]: {
+            items: [...res.messages, ...live.filter((m) => !ids.has(m.id))],
+            hasMore: res.hasMore,
+            loading: false,
+            loadingEarlier: false,
+          },
+        };
+      });
+    } catch {
+      setThreads((all) => ({
+        ...all,
+        [contact.id]: { items: [], hasMore: false, loading: false, loadingEarlier: false },
+      }));
+    }
+  };
+
+  // From a popup: the person may not be on the loaded pages, so start from
+  // what the message said and fill in the rest from the server.
+  const openById = (contactId: string, name: string) => {
+    const known = people.items.find((c) => c.id === contactId);
+    void openConversation(
+      known ?? { id: contactId, name, role: "", isShared: false, unread: 1, last: null }
+    );
+    if (!known) {
+      void fetchChatContact(contactId).then((c) => {
+        if (c) setActive((a) => (a?.id === c.id ? { ...c, unread: 0 } : a));
+      });
+    }
+    setToasts((t) => t.filter((x) => x.contactId !== contactId));
+  };
+  // The socket handler is set up once; it calls whatever this is now.
+  const openByIdRef = useRef(openById);
+  openByIdRef.current = openById;
+
+  const loadEarlier = async () => {
+    if (!active) return;
+    const id = active.id;
+    const thread = threads[id];
+    const oldest = thread?.items.find((m) => !m.status)?.createdAt;
+    if (!thread || !oldest) return;
+    setThreads((all) => ({ ...all, [id]: { ...all[id], loadingEarlier: true } }));
+    try {
+      const res = await fetchChatMessages(id, oldest);
+      setThreads((all) => ({
+        ...all,
+        [id]: {
+          ...all[id],
+          items: [...res.messages, ...all[id].items],
+          hasMore: res.hasMore,
+          loadingEarlier: false,
+        },
+      }));
+    } catch {
+      setThreads((all) => ({ ...all, [id]: { ...all[id], loadingEarlier: false } }));
+    }
+  };
+
+  const deliver = async (to: string, body: string, clientId: string, replyTo?: string) => {
+    const res = await sendChatMessage(to, body, clientId, replyTo);
+    if (res.ok && res.message) {
+      putMessage(to, res.message);
+    } else {
+      setThreads((all) => {
+        const thread = all[to];
+        if (!thread) return all;
+        return {
+          ...all,
+          [to]: {
+            ...thread,
+            items: thread.items.map((m) =>
+              m.clientId === clientId ? { ...m, status: "failed" as const, error: res.error } : m
+            ),
+          },
+        };
+      });
+    }
+  };
+
+  const send = (body: string, replyTo: LocalMessage | null) => {
+    if (!active) return;
+    const clientId = newClientId();
+    putMessage(active.id, {
+      id: clientId,
+      clientId,
+      from: me,
+      to: active.id,
+      body,
+      replyTo: replyTo ? { id: replyTo.id, from: replyTo.from, body: replyTo.body.slice(0, 200) } : null,
+      createdAt: new Date().toISOString(),
+      readAt: null,
+      status: "sending",
+    });
+    void deliver(active.id, body, clientId, replyTo?.id);
+  };
+
+  const retry = (message: LocalMessage) => {
+    if (!message.clientId) return;
+    putMessage(message.to, { ...message, status: "sending", error: undefined });
+    void deliver(message.to, message.body, message.clientId, message.replyTo?.id);
+  };
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        className="relative rounded-lg p-2 transition-colors"
+        style={{
+          color: open ? "var(--text-primary)" : "var(--text-muted)",
+          backgroundColor: open ? "var(--bg-hover)" : "transparent",
+        }}
+        title="Messages"
+        aria-label={unread ? `Messages, ${unread} unread` : "Messages"}
+      >
+        <FiMessageCircle size={20} />
+        {unread > 0 && (
+          <span
+            className="absolute -top-0.5 -right-0.5 flex items-center justify-center min-w-[16px] h-[16px] px-0.5 text-[9px] font-bold text-white rounded-full"
+            style={{ backgroundColor: "#AD21DB", boxShadow: "0 0 0 2px var(--bg-card)" }}
+          >
+            {unread > 99 ? "99+" : unread}
+          </span>
+        )}
+      </button>
+
+      {createPortal(
+        <>
+          <AnimatePresence>
+            {open && (
+              <>
+                <motion.div
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  onClick={() => setOpen(false)}
+                  className="fixed inset-0 bg-black/10 z-[80]"
+                />
+                <motion.aside
+                  initial={{ x: "100%" }}
+                  animate={{ x: 0 }}
+                  exit={{ x: "100%" }}
+                  transition={{ type: "spring", damping: 28, stiffness: 320 }}
+                  className="chat-drawer"
+                  aria-label="Messages"
+                >
+                  <header className="chat-head">
+                    <span className="chat-head__title">
+                      <FiMessageCircle /> Messages
+                    </span>
+                    <button type="button" className="chat-icon-btn" onClick={() => setOpen(false)} aria-label="Close messages">
+                      <FiX />
+                    </button>
+                  </header>
+
+                  {!connected && <p className="chat-offline">Reconnecting…</p>}
+
+                  <ChatContactList
+                    contacts={people.items}
+                    loading={people.loading}
+                    loadingMore={people.loadingMore}
+                    hasMore={people.hasMore}
+                    search={search}
+                    online={online}
+                    activeId={active?.id ?? null}
+                    onSearch={setSearch}
+                    onLoadMore={loadMorePeople}
+                    onOpen={openConversation}
+                  />
+                </motion.aside>
+              </>
+            )}
+          </AnimatePresence>
+
+          {/* The conversation, in its own small window beside the drawer. It
+              stays open, moved to the edge, when the drawer closes. */}
+          <AnimatePresence>
+            {active && (
+              <motion.section
+                key={active.id}
+                initial={{ opacity: 0, y: 24, scale: 0.97 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: 24, scale: 0.97 }}
+                transition={{ type: "spring", damping: 26, stiffness: 320 }}
+                className={`chat-window${open ? " chat-window--beside" : ""}`}
+                aria-label={`Chat with ${active.name}`}
+              >
+                <header className="chat-head">
+                  <span className="chat-avatar chat-avatar--sm">
+                    {initialsOf(active.name)}
+                    {online.has(active.id) && <i className="chat-avatar__dot" />}
+                  </span>
+                  <span className="chat-head__who">
+                    <b title={active.name}>{active.name}</b>
+                    <small>
+                      {typing[active.id]
+                        ? "typing…"
+                        : online.has(active.id)
+                          ? "Online"
+                          : ROLE_NAMES[active.role] ?? active.role}
+                    </small>
+                  </span>
+                  <button type="button" className="chat-icon-btn" onClick={() => setActive(null)} aria-label="Close chat">
+                    <FiX />
+                  </button>
+                </header>
+
+                {!connected && <p className="chat-offline">Reconnecting…</p>}
+
+                <ChatConversation
+                  me={me}
+                  otherName={active.name}
+                  thread={threads[active.id]}
+                  typing={!!typing[active.id]}
+                  onLoadEarlier={loadEarlier}
+                  onSend={send}
+                  onRetry={retry}
+                  onTyping={(isTyping) => sendTyping(active.id, isTyping)}
+                />
+              </motion.section>
+            )}
+          </AnimatePresence>
+
+          <ChatToasts
+            toasts={toasts}
+            offset={open && active ? "both" : active ? "window" : open ? "drawer" : "none"}
+            onOpen={(t) => openById(t.contactId, t.name)}
+            onDismiss={dismissToast}
+          />
+        </>,
+        document.body
+      )}
+    </>
+  );
+}

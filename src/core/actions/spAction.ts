@@ -142,7 +142,6 @@ export const fetchTaskCompletionTrend = async () => {
 };
 
 export type ActivityItem = { user: string; action: string; task: string; time: string };
-export type DeadlineItem = { task: string; project: string; dueDate: string; daysLeft: number };
 export type TeamMemberStats = {
   userId: string;
   name: string;
@@ -154,6 +153,8 @@ export type TeamMemberStats = {
   efficiency: number;
   overdue?: number;
   onTimeRate?: number;
+  // Shared across managers' domains rather than reporting to one.
+  isShared?: boolean;
 };
 
 export const fetchRecentActivity = async (limit = 8) => {
@@ -161,14 +162,53 @@ export const fetchRecentActivity = async (limit = 8) => {
   return (response.data?.data ?? []) as ActivityItem[];
 };
 
-export const fetchUpcomingDeadlines = async (limit = 6) => {
-  const response = await spserviceMethood.getTaskCount(`/upcoming-deadlines?limit=${limit}`);
-  return (response.data?.data ?? []) as DeadlineItem[];
-};
-
 export const fetchTeamPerformance = async () => {
   const response = await spserviceMethood.getTaskCount("/team-performance");
   return (response.data?.data ?? []) as TeamMemberStats[];
+};
+
+export type ProjectSlice = { projectId: string | null; name: string; count: number };
+export type TasksByProject = { total: number; projects: ProjectSlice[] };
+
+/** Tasks per project, biggest first; past `limit`, the rest come back as one "Other" row. */
+export const fetchTasksByProject = async (limit = 4) => {
+  const response = await spserviceMethood.getTaskCount(`/tasks-by-project?limit=${limit}`);
+  return (response.data?.data ?? { total: 0, projects: [] }) as TasksByProject;
+};
+
+export type TeamPerformancePage = {
+  members: TeamMemberStats[];
+  totalRecords: number;
+  totalPages: number;
+  currentPage: number;
+};
+
+/** One page of the team, already ranked by efficiency (then workload) on the server. */
+export const fetchTeamPerformancePage = async (page: number, limit: number) => {
+  const response = await spserviceMethood.getTaskCount(`/team-performance?page=${page}&limit=${limit}`);
+  return response.data?.data as TeamPerformancePage;
+};
+
+export type MyDashboard = {
+  counts: {
+    totalTasks: number;
+    yetToStart: number;
+    inProgress: number;
+    completed: number;
+    blocked: number;
+    overdue: number;
+    totalHours: string;
+  };
+  trend: { month: string; completed: number }[];
+  projects: TasksByProject;
+  activity: ActivityItem[];
+  me: TeamMemberStats | null;
+};
+
+/** The signed-in person's own numbers, for any role. */
+export const fetchMyDashboard = async () => {
+  const response = await userServiceMethood.getJson("/my-dashboard");
+  return response.data?.data as MyDashboard;
 };
 
 export const addProject=async(data:{[key:string]:string|number})=>{

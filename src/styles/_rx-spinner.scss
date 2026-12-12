@@ -63,7 +63,7 @@
 }
 
 .rxs__arc {
-  // 2πr for r=44, so the dash maths below is in units of the full circle.
+  
   stroke-dasharray: 60 276;
   animation: rxs-draw 1.6s ease-in-out infinite;
 }

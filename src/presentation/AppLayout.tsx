@@ -5,6 +5,7 @@ import { useDispatch } from "react-redux";
 import Sidebar from "./Sidebar";
 import AccountPanel from "./AccountPanel";
 import NotificationPanel from "./NotificationPanel";
+import ChatPanel from "./chat/ChatPanel";
 import { AnimatePresence } from "framer-motion";
 import WhatsNew, {
   APP_VERSION,
@@ -208,6 +209,8 @@ const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
             >
               {theme === "light" ? <FiMoon size={18} /> : <FiSun size={18} />}
             </button>
+
+            <ChatPanel />
 
             <NotificationPanel />
 

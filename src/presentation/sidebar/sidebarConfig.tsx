@@ -7,18 +7,16 @@ import {
   FiBarChart2,
   FiBriefcase,
   FiInbox,
+  // FiKey,
 } from "react-icons/fi";
 import type { NavItem, NavSection } from "./types";
-
 export const TREE_SPRING = { type: "spring", damping: 30, stiffness: 350 } as const;
-
 export const WS_STATUS: Record<string, string> = {
   planning: "Planning",
   active: "Active",
   on_hold: "On Hold",
   completed: "Completed",
 };
-
 export const ROLE_LABELS: Record<string, string> = {
   SP: "Super Admin",
   AM: "Account Manager",
@@ -40,6 +38,7 @@ const adminSections = (base: string, people: NavItem, withGeneral = false): NavS
       people,
       { to: `${base}/domain-project`, label: "Departments & Projects", icon: icon(FiLayers) },
       { to: `${base}/workspaces`, label: "Workspaces", icon: icon(FiBriefcase) },
+      // { to: `${base}/credentials`, label: "Credentials", icon: icon(FiKey) },
     ],
   },
   {
@@ -52,7 +51,7 @@ const adminSections = (base: string, people: NavItem, withGeneral = false): NavS
         children: [
           {
             to: `${base}/settings/task-reports`,
-            label: "Task Reports",
+            label: "Task Reports",                  
             icon: icon(FiBarChart2),
           },
         ],
@@ -86,6 +85,7 @@ export const getSections = (role?: string): NavSection[] => {
           { to: "/user/dashboard", label: "Dashboard", icon: icon(FiGrid) },
           { to: "/user/general", label: "General", icon: icon(FiInbox) },
           { to: "/user/domain-project", label: "Departments & Projects", icon: icon(FiLayers) },
+          // { to: "/user/credentials", label: "Credentials", icon: icon(FiKey) },
         ],
       },
     ];

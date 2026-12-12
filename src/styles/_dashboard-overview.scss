@@ -221,6 +221,30 @@
   list-style: none;
   max-height: 260px;
   overflow-y: auto;
+  padding-right: 6px;
+  // The violet scrollbar the task tables use.
+  scrollbar-width: thin;
+  scrollbar-color: #a855f7 var(--bg-surface, #f5f3ff);
+
+  &::-webkit-scrollbar {
+    width: 7px;
+  }
+  &::-webkit-scrollbar-track {
+    background: var(--bg-surface, #f5f3ff);
+    border-radius: 8px;
+    margin: 4px 0;
+  }
+  &::-webkit-scrollbar-thumb {
+    background: linear-gradient(180deg, #7c3aed, #a855f7);
+    border-radius: 8px;
+
+    &:hover {
+      background: linear-gradient(180deg, #6d28d9, #9333ea);
+    }
+    &:active {
+      background: linear-gradient(180deg, #5b21b6, #7c3aed);
+    }
+  }
 
   li {
     display: flex;
@@ -257,70 +281,7 @@
   }
 }
 
-// Deadlines
-.dso-deadlines {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-
-  li {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 8px 0;
-
-    & + li {
-      border-top: 1px solid var(--border-table);
-    }
-  }
-  &__main {
-    flex: 1;
-    min-width: 0;
-
-    p {
-      margin: 0;
-      font-size: 13px;
-      font-weight: 500;
-      color: var(--text-primary);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    span {
-      font-size: 11px;
-      color: var(--text-faint);
-    }
-  }
-}
-
-.dso-pill {
-  flex-shrink: 0;
-  padding: 3px 10px;
-  border-radius: 999px;
-  font-size: 11px;
-  font-weight: 600;
-  color: #7c3aed;
-  background: rgba(124, 58, 237, 0.12);
-
-  &--amber { color: #d97706; background: rgba(217, 119, 6, 0.14); }
-  &--red   { color: #dc2626; background: rgba(220, 38, 38, 0.12); }
-}
-
 // Team
-.dso-link {
-  border: 0;
-  background: none;
-  padding: 0;
-  font-size: 12px;
-  font-weight: 600;
-  color: #7c3aed;
-  cursor: pointer;
-
-  &:hover {
-    text-decoration: underline;
-  }
-}
-
 .dso-team__list {
   margin: 0;
   padding: 0;
@@ -348,18 +309,37 @@
   flex-shrink: 0;
 
   p {
+    display: flex;
+    align-items: center;
+    gap: 6px;
     margin: 0;
     font-size: 13px;
-    font-weight: 500;
     color: var(--text-primary);
+  }
+  b {
+    min-width: 0;
+    font-weight: 500;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  span {
+  > span {
     font-size: 11px;
     color: var(--text-faint);
   }
+}
+
+// Marks a shared user, beside their name.
+.dso-team__shared {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  font-size: 10px;
+  color: #7c3aed;
+  background: rgba(124, 58, 237, 0.12);
 }
 
 .dso-team__bar {
@@ -377,4 +357,596 @@
   font-size: 13px;
   color: var(--text-primary);
   font-variant-numeric: tabular-nums;
+}
+
+// SP insights (SpInsights.tsx)
+
+.dso-kpis {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 12px;
+
+  @media (max-width: 1200px) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  @media (max-width: 560px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.dso-kpi {
+  align-items: flex-start;
+  border-top: 3px solid var(--tone);
+
+  &__sub {
+    margin: 4px 0 0;
+    font-size: 11px;
+    color: var(--text-faint);
+  }
+}
+
+.dso-grid--wide {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+
+  @media (max-width: 1100px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  @media (max-width: 900px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.dso-span-2 {
+  grid-column: span 2;
+
+  @media (max-width: 900px) {
+    grid-column: auto;
+  }
+}
+
+.dso-note {
+  margin: 8px 0 0;
+  font-size: 11px;
+  color: var(--text-faint);
+  text-align: center;
+}
+
+.dso-span-all {
+  grid-column: 1 / -1;
+}
+
+// Team workload names people by initials; the full name shows on hover.
+.dso-avatar-tick {
+  cursor: pointer;
+
+  circle {
+    fill: rgba(124, 58, 237, 0.12);
+    stroke: transparent;
+    stroke-width: 2;
+    transition: fill 0.15s ease, stroke 0.15s ease;
+  }
+  text {
+    font-size: 10px;
+    font-weight: 700;
+    fill: #7c3aed;
+    pointer-events: none;
+  }
+  &:hover circle {
+    fill: rgba(124, 58, 237, 0.22);
+    stroke: #7c3aed;
+  }
+}
+
+.dso-chart--anchor {
+  position: relative;
+}
+
+.dso-tick-tip {
+  position: absolute;
+  z-index: 2;
+  transform: translateY(-50%);
+  padding: 4px 10px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+  color: var(--text-primary);
+  background: var(--bg-card);
+  border: 1px solid var(--border-light);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+}
+
+// Above an avatar under an x-axis, centred on it.
+.dso-tick-tip--above {
+  transform: translate(-50%, -100%);
+}
+
+.dso-chart {
+  height: 220px;
+
+  &--tall {
+    height: 260px;
+  }
+  // Taller than --tall so each avatar row has room around it.
+  &--workload {
+    height: 340px;
+  }
+  &--bubbles {
+    height: 360px;
+  }
+  // Shares a row with the bubbles, so it matches their height.
+  &--overdue {
+    height: 400px;
+  }
+}
+
+.dso-delta {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+
+  &--up   { color: #16a34a; background: rgba(22, 163, 74, 0.12); }
+  &--down { color: #dc2626; background: rgba(220, 38, 38, 0.12); }
+}
+
+.dso-rings {
+  position: relative;
+  height: 210px;
+
+  &__center {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+
+    strong {
+      font-size: 26px;
+      font-weight: 700;
+      line-height: 1;
+      color: var(--text-primary);
+      font-variant-numeric: tabular-nums;
+    }
+    span {
+      margin-top: 4px;
+      font-size: 11px;
+      color: var(--text-faint);
+    }
+  }
+
+  &__stats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin: 12px 0 0;
+    padding: 12px 0 0;
+    list-style: none;
+    border-top: 1px solid var(--border-table);
+
+    li {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      text-align: center;
+    }
+    strong {
+      font-size: 17px;
+      color: var(--text-primary);
+      font-variant-numeric: tabular-nums;
+    }
+    span:last-child {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+  }
+}
+
+.dso-legend--row {
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 16px;
+  margin-top: 8px;
+
+  li {
+    font-size: 12px;
+    color: var(--text-secondary);
+  }
+}
+
+.dso-funnel__legend {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 12px 0 0;
+  padding: 12px 0 0;
+  list-style: none;
+  border-top: 1px solid var(--border-table);
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--text-secondary);
+  }
+  strong {
+    margin-left: auto;
+    font-size: 13px;
+    color: var(--text-primary);
+    font-variant-numeric: tabular-nums;
+  }
+}
+.dso-team__list .dso-team__row--open {
+  cursor: pointer;
+  // Room for the hover fill without shifting the row's contents.
+  margin: 0 -8px;
+  padding-left: 8px;
+  padding-right: 8px;
+  border-radius: 10px;
+  transition: background 0.15s ease;
+
+  &:hover,
+  &:focus-visible {
+    background: var(--bg-hover);
+    outline: none;
+  }
+}
+
+// One person's numbers (MemberStatsModal.tsx)
+.msm {
+  padding: 20px 22px;
+  color: var(--text-primary);
+
+  &__head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+  &__avatar {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    flex-shrink: 0;
+    border-radius: 50%;
+    font-size: 14px;
+    font-weight: 700;
+    color: #fff;
+    background: linear-gradient(135deg, #a855f7, #7c3aed);
+  }
+  &__who {
+    flex: 1;
+    min-width: 0;
+
+    h3 {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 700;
+    }
+    span {
+      font-size: 12px;
+      color: var(--text-faint);
+    }
+  }
+
+  &__charts {
+    display: grid;
+    grid-template-columns: 180px minmax(0, 1fr);
+    gap: 16px;
+    align-items: center;
+
+    @media (max-width: 520px) {
+      grid-template-columns: minmax(0, 1fr);
+      justify-items: center;
+    }
+  }
+  &__donut {
+    position: relative;
+    width: 180px;
+    height: 180px;
+  }
+  &__score {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+
+    strong {
+      font-size: 28px;
+      line-height: 1;
+      font-variant-numeric: tabular-nums;
+    }
+    span {
+      margin-top: 4px;
+      font-size: 11px;
+      color: var(--text-faint);
+    }
+  }
+  &__bars {
+    width: 100%;
+    height: 180px;
+  }
+
+  &__facts {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin: 18px 0 0;
+    padding: 0;
+    list-style: none;
+
+    li {
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: var(--bg-hover);
+    }
+    strong {
+      display: block;
+      font-size: 17px;
+      font-variant-numeric: tabular-nums;
+    }
+    span {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+  }
+  &__facts &__fact--alert {
+    background: rgba(220, 38, 38, 0.1);
+
+    strong {
+      color: #dc2626;
+    }
+  }
+}
+
+.dso-count {
+  font-size: 12px;
+  color: var(--text-faint);
+}
+
+.dso-team__pager {
+  margin-top: 12px;
+}
+
+// A page change keeps the current rows, dimmed under the loader, until the
+// next page arrives.
+.dso-team__body {
+  position: relative;
+
+  > .dso-team__list {
+    transition: opacity 0.15s ease;
+  }
+  &.is-loading > .dso-team__list {
+    opacity: 0.3;
+    pointer-events: none;
+  }
+}
+
+.dso-team__overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+}
+
+// Workload vs efficiency (WorkloadBubbles.tsx)
+.wb-bubble {
+  cursor: pointer;
+}
+.wb-bubble circle {
+  transition: filter 0.15s ease;
+}
+.wb-bubble:hover circle {
+  filter: drop-shadow(0 4px 10px rgba(124, 58, 237, 0.45));
+}
+
+.wb-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    color: var(--text-secondary);
+    background: var(--bg-hover);
+  }
+  strong {
+    color: var(--text-primary);
+    font-variant-numeric: tabular-nums;
+  }
+  &__swatch {
+    width: 8px;
+    height: 8px;
+    border-radius: 2px;
+  }
+  .wb-legend__note {
+    margin-left: auto;
+    background: none;
+    color: var(--text-faint);
+    font-size: 11px;
+  }
+}
+
+.wb-tip {
+  min-width: 190px;
+  padding: 10px 12px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+
+  &__head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 6px;
+  }
+  &__avatar {
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    font-size: 10px;
+    font-weight: 700;
+    color: #fff;
+    background: linear-gradient(135deg, #a855f7, #6d28d9);
+  }
+  &__badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+  }
+  dl {
+    display: grid;
+    grid-template-columns: repeat(3, auto);
+    gap: 12px;
+    margin: 8px 0 0;
+  }
+  dt {
+    font-size: 10px;
+    font-weight: 400;
+    color: var(--text-faint);
+  }
+  dd {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+// SP load-in: each tile and card rises into place, one after another, row by
+// row. Charts inside run their own draw-in as their card arrives.
+@keyframes dso-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.dso--enter {
+  .dso-tiles > .dso-tile,
+  .dso-kpis > .dso-tile,
+  .dso-grid > .dso-card,
+  > .dso-card {
+    animation: dso-rise 0.55s cubic-bezier(0.23, 1, 0.32, 1) both;
+  }
+
+  // Stagger within each row of tiles, then each grid of cards.
+  @for $i from 1 through 12 {
+    .dso-tiles > .dso-tile:nth-child(#{$i}) { animation-delay: #{($i - 1) * 50}ms; }
+    .dso-kpis > .dso-tile:nth-child(#{$i}) { animation-delay: #{200 + ($i - 1) * 50}ms; }
+    .dso-grid > .dso-card:nth-child(#{$i}) { animation-delay: #{450 + ($i - 1) * 80}ms; }
+  }
+  > .dso-card {
+    animation-delay: 900ms;
+  }
+
+  // The KPI accent bar sweeps in once its tile lands.
+  .dso-kpi {
+    position: relative;
+    border-top-color: transparent;
+
+    &::before {
+      content: "";
+      position: absolute;
+      top: -3px;
+      left: 12px;
+      right: 12px;
+      height: 3px;
+      border-radius: 3px;
+      background: linear-gradient(90deg, #a855f7, #7c3aed);
+      transform-origin: left;
+      animation: dso-sweep 0.6s cubic-bezier(0.23, 1, 0.32, 1) 0.5s both;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .dso-tile,
+    .dso-card,
+    .dso-kpi::before {
+      animation: none !important;
+    }
+  }
+}
+
+@keyframes dso-sweep {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+// Two breakdowns sharing one card, split by a rule (SpInsights TasksOverviewCard).
+.dso-split {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+
+  @media (max-width: 900px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  &__half {
+    min-width: 0;
+    padding: 4px 24px;
+
+    &:first-child {
+      padding-left: 0;
+    }
+    & + & {
+      padding-right: 0;
+      border-left: 1px solid var(--border-table);
+
+      @media (max-width: 900px) {
+        padding: 20px 0 0;
+        margin-top: 16px;
+        border-left: 0;
+        border-top: 1px solid var(--border-table);
+      }
+    }
+  }
+  // Keep each value near its label instead of across the half.
+  .dso-legend {
+    max-width: 280px;
+  }
+  &__title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: 0 0 14px;
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-muted);
+  }
 }
