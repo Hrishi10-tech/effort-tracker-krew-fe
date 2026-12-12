@@ -10,11 +10,14 @@ type Props = {
   loadingMore: boolean;
   hasMore: boolean;
   search: string;
-  online: Set<string>;
+  // Who is connected right now, id to name.
+  online: Map<string, string>;
+  me: string;
   activeId: string | null;
   onSearch: (value: string) => void;
   onLoadMore: () => void;
   onOpen: (contact: ChatContact) => void;
+  onOpenActive: (id: string, name: string) => void;
 };
 
 // Ask for the next page this close to the bottom of the list.
@@ -28,11 +31,18 @@ export default function ChatContactList({
   hasMore,
   search,
   online,
+  me,
   activeId,
   onSearch,
   onLoadMore,
   onOpen,
+  onOpenActive,
 }: Props) {
+  // Everyone else who is online, by name.
+  const activeNow = [...online]
+    .filter(([id]) => id !== me)
+    .sort((a, b) => a[1].localeCompare(b[1]));
+
   return (
     <>
       <label className="chat-search">
@@ -44,6 +54,32 @@ export default function ChatContactList({
           aria-label="Search people"
         />
       </label>
+
+      {!search.trim() && activeNow.length > 0 && (
+        <section className="chat-active" aria-label="Active now">
+          <h4>
+            Active now <span>{activeNow.length}</span>
+          </h4>
+          <ul>
+            {activeNow.map(([id, name]) => (
+              <li key={id}>
+                <button
+                  type="button"
+                  onClick={() => onOpenActive(id, name)}
+                  className={id === activeId ? "is-active" : ""}
+                  title={`Message ${name}`}
+                >
+                  <span className="chat-avatar">
+                    {initialsOf(name)}
+                    <i className="chat-avatar__dot" aria-label="Online" />
+                  </span>
+                  <small>{name.split(" ")[0]}</small>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <div
         className="chat-scroll"

@@ -49,7 +49,8 @@ export default function ChatPanel() {
   const [people, setPeople] = useState<ContactPages>(NO_PAGES);
   const [search, setSearch] = useState("");
   const [threads, setThreads] = useState<Record<string, Thread>>({});
-  const [online, setOnline] = useState<Set<string>>(new Set());
+  // Who is connected right now, id to name.
+  const [online, setOnline] = useState<Map<string, string>>(new Map());
   const [typing, setTyping] = useState<Record<string, boolean>>({});
   const [unread, setUnread] = useState(0);
   const [connected, setConnected] = useState(true);
@@ -137,7 +138,7 @@ export default function ChatPanel() {
 
     const onConnect = () => {
       setConnected(true);
-      fetchOnline().then((res) => res.ok && setOnline(new Set(res.online ?? [])));
+      fetchOnline().then((res) => res.ok && setOnline(new Map((res.people ?? []).map((p) => [p.id, p.name]))));
     };
     const onDisconnect = () => setConnected(false);
 
@@ -210,10 +211,10 @@ export default function ChatPanel() {
       }
     };
 
-    const onPresence = ({ userId, online: isOnline }: { userId: string; online: boolean }) =>
+    const onPresence = ({ userId, name, online: isOnline }: { userId: string; name?: string; online: boolean }) =>
       setOnline((s) => {
-        const next = new Set(s);
-        if (isOnline) next.add(userId);
+        const next = new Map(s);
+        if (isOnline) next.set(userId, name || "Someone");
         else next.delete(userId);
         return next;
       });
@@ -446,10 +447,12 @@ export default function ChatPanel() {
                     hasMore={people.hasMore}
                     search={search}
                     online={online}
+                    me={me}
                     activeId={active?.id ?? null}
                     onSearch={setSearch}
                     onLoadMore={loadMorePeople}
                     onOpen={openConversation}
+                    onOpenActive={(id, name) => openById(id, name)}
                   />
                 </motion.aside>
               </>

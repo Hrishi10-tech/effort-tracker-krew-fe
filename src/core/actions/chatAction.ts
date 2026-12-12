@@ -109,4 +109,6 @@ export const markChatRead = (withId: string) => emitWithAck<object>("chat:read",
 
 export const sendTyping = (to: string, typing: boolean) => chatSocket().emit("chat:typing", { to, typing });
 
-export const fetchOnline = () => emitWithAck<{ online?: string[] }>("presence:list");
+export type OnlinePerson = { id: string; name: string };
+
+export const fetchOnline = () => emitWithAck<{ people?: OnlinePerson[] }>("presence:list");
