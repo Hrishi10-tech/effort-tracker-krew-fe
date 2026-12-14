@@ -1,9 +1,10 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import dayjs from "dayjs";
-import { FiAlertCircle, FiCheck, FiCornerUpLeft, FiSend, FiX } from "react-icons/fi";
+import { FiAlertCircle, FiCheck, FiCornerUpLeft, FiSend, FiTrash2, FiX } from "react-icons/fi";
 
 import type { ChatMessage } from "../../core/actions/chatAction";
 import RxSpinner from "../RxSpinner";
+import EmojiPicker from "./EmojiPicker";
 import { dayLabel } from "./chatUtils";
 
 export type LocalMessage = ChatMessage & { status?: "sending" | "failed"; error?: string };
@@ -18,12 +19,16 @@ type Props = {
   onLoadEarlier: () => void;
   onSend: (body: string, replyTo: LocalMessage | null) => void;
   onRetry: (message: LocalMessage) => void;
+  // Resolves to an error to show, or null once it's gone.
+  onDelete: (message: LocalMessage) => Promise<string | null>;
   onTyping: (typing: boolean) => void;
 };
 
 const MAX_BODY = 4000;
 // Stop "typing…" this long after the last keystroke.
 const TYPING_IDLE_MS = 2500;
+// A first click on delete asks to confirm; it stands down after this long.
+const CONFIRM_MS = 3000;
 // Fetch older messages once the reader scrolls this close to the top.
 const LOAD_EARLIER_PX = 60;
 
@@ -35,11 +40,17 @@ export default function ChatConversation({
   onLoadEarlier,
   onSend,
   onRetry,
+  onDelete,
   onTyping,
 }: Props) {
   const [draft, setDraft] = useState("");
   const [replying, setReplying] = useState<LocalMessage | null>(null);
   const [flash, setFlash] = useState<string | null>(null);
+  // The message whose delete button is waiting for the second click.
+  const [confirming, setConfirming] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<{ id: string; text: string } | null>(null);
+  const confirmTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
   const typingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -71,6 +82,7 @@ export default function ChatConversation({
     box.current?.focus();
     return () => {
       if (typingTimer.current) clearTimeout(typingTimer.current);
+      if (confirmTimer.current) clearTimeout(confirmTimer.current);
       if (isTyping.current) onTyping(false);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -104,6 +116,40 @@ export default function ChatConversation({
     stopTyping();
     nearBottom.current = true;
     box.current?.focus();
+  };
+
+  // Put the emoji where the cursor is, and leave the cursor after it.
+  const insertEmoji = (emoji: string) => {
+    const el = box.current;
+    const start = el?.selectionStart ?? draft.length;
+    const end = el?.selectionEnd ?? draft.length;
+    const next = draft.slice(0, start) + emoji + draft.slice(end);
+    if (next.length > MAX_BODY) return;
+    change(next);
+    requestAnimationFrame(() => {
+      el?.focus();
+      el?.setSelectionRange(start + emoji.length, start + emoji.length);
+    });
+  };
+
+  const keyOf = (m: LocalMessage) => m.clientId ?? m.id;
+
+  // First click arms it, the second deletes.
+  const clickDelete = async (m: LocalMessage) => {
+    const key = keyOf(m);
+    if (confirmTimer.current) clearTimeout(confirmTimer.current);
+    if (confirming !== key) {
+      setConfirming(key);
+      setDeleteError(null);
+      confirmTimer.current = setTimeout(() => setConfirming((c) => (c === key ? null : c)), CONFIRM_MS);
+      return;
+    }
+    setConfirming(null);
+    setDeleting(key);
+    const error = await onDelete(m);
+    setDeleting((d) => (d === key ? null : d));
+    if (error) setDeleteError({ id: key, text: error });
+    if (replying && keyOf(replying) === key) setReplying(null);
   };
 
   const startReply = (m: LocalMessage) => {
@@ -192,7 +238,25 @@ export default function ChatConversation({
                           <FiCornerUpLeft />
                         </button>
                       )}
+                      {mine && m.status !== "sending" && (
+                        <button
+                          type="button"
+                          className={`chat-reply-btn chat-delete-btn${confirming === keyOf(m) ? " is-confirm" : ""}`}
+                          onClick={() => void clickDelete(m)}
+                          disabled={deleting === keyOf(m)}
+                          aria-label={confirming === keyOf(m) ? "Click again to delete" : "Delete"}
+                          title={confirming === keyOf(m) ? "Click again to delete" : "Delete for everyone"}
+                        >
+                          <FiTrash2 />
+                          {confirming === keyOf(m) && <span>Delete?</span>}
+                        </button>
+                      )}
                     </div>
+                    {deleteError?.id === keyOf(m) && (
+                      <span className="chat-failed" role="alert">
+                        <FiAlertCircle /> {deleteError.text}
+                      </span>
+                    )}
                     {m.status === "failed" && (
                       <button type="button" className="chat-failed" onClick={() => onRetry(m)}>
                         <FiAlertCircle /> {m.error || "Not sent"} · Retry
@@ -236,6 +300,7 @@ export default function ChatConversation({
           submit();
         }}
       >
+        <EmojiPicker onPick={insertEmoji} />
         <textarea
           ref={box}
           rows={1}

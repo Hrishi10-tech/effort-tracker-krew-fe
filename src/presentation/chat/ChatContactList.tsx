@@ -130,9 +130,7 @@ export default function ChatContactList({
                   onClick={() => onOpen(c)}
                   className={`${c.unread ? "is-unread" : ""}${c.id === activeId ? " is-active" : ""}`}
                 >
-                  <span className="chat-avatar">
-                    {initialsOf(c.name)}
-                  </span>
+                  <span className="chat-avatar">{initialsOf(c.name)}</span>
                   <span className="chat-contacts__main">
                     <span className="chat-contacts__top">
                       <b title={c.name}>{c.name}</b>

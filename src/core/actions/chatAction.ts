@@ -105,6 +105,20 @@ const emitWithAck = <T,>(event: string, payload?: unknown) =>
 export const sendChatMessage = (to: string, body: string, clientId: string, replyTo?: string) =>
   emitWithAck<{ message?: ChatMessage }>("chat:send", { to, body, clientId, ...(replyTo ? { replyTo } : {}) });
 
+/** Deletes one of my own messages, for both people. */
+export const deleteChatMessage = (id: string) => emitWithAck<object>("chat:delete", { id });
+
+// What both people's sockets get when a message is deleted.
+export type ChatDeleted = {
+  id: string;
+  from: string;
+  to: string;
+  // The recipient hadn't read it yet.
+  wasUnread: boolean;
+  // The conversation's last message now.
+  last: { body: string; at: string; from: string } | null;
+};
+
 export const markChatRead = (withId: string) => emitWithAck<object>("chat:read", { with: withId });
 
 export const sendTyping = (to: string, typing: boolean) => chatSocket().emit("chat:typing", { to, typing });

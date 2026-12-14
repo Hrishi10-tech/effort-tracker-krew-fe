@@ -7,6 +7,7 @@ import { useAppSelector } from "../../store/configureStore";
 import {
   chatSocket,
   closeChatSocket,
+  deleteChatMessage,
   fetchChatContact,
   fetchChatContacts,
   fetchChatMessages,
@@ -16,6 +17,7 @@ import {
   sendChatMessage,
   sendTyping,
   type ChatContact,
+  type ChatDeleted,
   type ChatMessage,
 } from "../../core/actions/chatAction";
 import ChatContactList from "./ChatContactList";
@@ -71,7 +73,9 @@ export default function ChatPanel() {
   const pushToast = useCallback(
     (contactId: string, name: string, body: string) => {
       const id = `${contactId}-${Date.now()}`;
-      setToasts((t) => [...t.filter((x) => x.contactId !== contactId), { id, contactId, name, body }].slice(-MAX_TOASTS));
+      setToasts((t) =>
+        [...t.filter((x) => x.contactId !== contactId), { id, contactId, name, body }].slice(-MAX_TOASTS)
+      );
       setTimeout(() => dismissToast(id), TOAST_MS);
     },
     [dismissToast]
@@ -85,7 +89,8 @@ export default function ChatPanel() {
       if (request !== peopleRequest.current) return;
       setPeople((p) => {
         // A live message can move someone up between pages; keep one row each.
-        const items = page === 1 ? res.contacts : [...p.items, ...res.contacts.filter((c) => !p.items.some((x) => x.id === c.id))];
+        const items =
+          page === 1 ? res.contacts : [...p.items, ...res.contacts.filter((c) => !p.items.some((x) => x.id === c.id))];
         return { items, page, hasMore: res.hasMore, loading: false, loadingMore: false };
       });
     } catch {
@@ -119,7 +124,9 @@ export default function ChatPanel() {
 
   // The badge total comes back from the server, so it can't drift.
   const refreshUnread = useCallback(() => {
-    fetchChatUnreadCount().then(setUnread).catch(() => undefined);
+    fetchChatUnreadCount()
+      .then(setUnread)
+      .catch(() => undefined);
   }, []);
 
   const readNow = useCallback(
@@ -197,6 +204,32 @@ export default function ChatPanel() {
         };
       });
 
+    // Gone for both people: drop it, unquote its replies, fix the preview.
+    const onDeleted = (d: ChatDeleted) => {
+      const mine = d.from === me;
+      const otherId = mine ? d.to : d.from;
+      setThreads((all) => {
+        const thread = all[otherId];
+        if (!thread) return all;
+        const items = thread.items
+          .filter((m) => m.id !== d.id)
+          .map((m) => (m.replyTo?.id === d.id ? { ...m, replyTo: null } : m));
+        return { ...all, [otherId]: { ...thread, items } };
+      });
+      const last = d.last ? { body: d.last.body, at: d.last.at, fromMe: d.last.from === me } : null;
+      const dropUnread = !mine && d.wasUnread;
+      setPeople((p) => ({
+        ...p,
+        items: p.items.map((c) =>
+          c.id === otherId ? { ...c, last, unread: dropUnread ? Math.max(c.unread - 1, 0) : c.unread } : c
+        ),
+      }));
+      if (dropUnread) {
+        refreshUnread();
+        setToasts((t) => t.filter((x) => x.contactId !== otherId));
+      }
+    };
+
     // Read in another of my tabs.
     const onReadSelf = ({ with: otherId }: { with: string }) => {
       setPeople((p) => ({ ...p, items: p.items.map((x) => (x.id === otherId ? { ...x, unread: 0 } : x)) }));
@@ -222,6 +255,7 @@ export default function ChatPanel() {
     socket.on("connect", onConnect);
     socket.on("disconnect", onDisconnect);
     socket.on("chat:message", onMessage);
+    socket.on("chat:deleted", onDeleted);
     socket.on("chat:read", onRead);
     socket.on("chat:read-self", onReadSelf);
     socket.on("chat:typing", onTyping);
@@ -233,6 +267,7 @@ export default function ChatPanel() {
       socket.off("connect", onConnect);
       socket.off("disconnect", onDisconnect);
       socket.off("chat:message", onMessage);
+      socket.off("chat:deleted", onDeleted);
       socket.off("chat:read", onRead);
       socket.off("chat:read-self", onReadSelf);
       socket.off("chat:typing", onTyping);
@@ -304,9 +339,7 @@ export default function ChatPanel() {
   // what the message said and fill in the rest from the server.
   const openById = (contactId: string, name: string) => {
     const known = people.items.find((c) => c.id === contactId);
-    void openConversation(
-      known ?? { id: contactId, name, role: "", isShared: false, unread: 1, last: null }
-    );
+    void openConversation(known ?? { id: contactId, name, role: "", isShared: false, unread: 1, last: null });
     if (!known) {
       void fetchChatContact(contactId).then((c) => {
         if (c) setActive((a) => (a?.id === c.id ? { ...c, unread: 0 } : a));
@@ -379,6 +412,24 @@ export default function ChatPanel() {
     void deliver(active.id, body, clientId, replyTo?.id);
   };
 
+  // The socket's chat:deleted removes it; a failure comes back as the error.
+  const remove = async (message: LocalMessage) => {
+    // Never reached the server: just drop it here.
+    if (message.status === "failed") {
+      setThreads((all) => {
+        const thread = all[message.to];
+        if (!thread) return all;
+        return {
+          ...all,
+          [message.to]: { ...thread, items: thread.items.filter((m) => m.clientId !== message.clientId) },
+        };
+      });
+      return null;
+    }
+    const res = await deleteChatMessage(message.id);
+    return res.ok ? null : res.error || "Couldn't delete the message";
+  };
+
   const retry = (message: LocalMessage) => {
     if (!message.clientId) return;
     putMessage(message.to, { ...message, status: "sending", error: undefined });
@@ -433,7 +484,12 @@ export default function ChatPanel() {
                     <span className="chat-head__title">
                       <FiMessageCircle /> Messages
                     </span>
-                    <button type="button" className="chat-icon-btn" onClick={() => setOpen(false)} aria-label="Close messages">
+                    <button
+                      type="button"
+                      className="chat-icon-btn"
+                      onClick={() => setOpen(false)}
+                      aria-label="Close messages"
+                    >
                       <FiX />
                     </button>
                   </header>
@@ -484,10 +540,15 @@ export default function ChatPanel() {
                         ? "typing…"
                         : online.has(active.id)
                           ? "Online"
-                          : ROLE_NAMES[active.role] ?? active.role}
+                          : (ROLE_NAMES[active.role] ?? active.role)}
                     </small>
                   </span>
-                  <button type="button" className="chat-icon-btn" onClick={() => setActive(null)} aria-label="Close chat">
+                  <button
+                    type="button"
+                    className="chat-icon-btn"
+                    onClick={() => setActive(null)}
+                    aria-label="Close chat"
+                  >
                     <FiX />
                   </button>
                 </header>
@@ -502,6 +563,7 @@ export default function ChatPanel() {
                   onLoadEarlier={loadEarlier}
                   onSend={send}
                   onRetry={retry}
+                  onDelete={remove}
                   onTyping={(isTyping) => sendTyping(active.id, isTyping)}
                 />
               </motion.section>
