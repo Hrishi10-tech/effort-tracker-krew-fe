@@ -4,6 +4,7 @@ import SpinLoader from "../../../presentation/SpinLoader";
 import ArrowBackRoundedIcon from "@mui/icons-material/ArrowBackRounded";
 import PeopleAltOutlinedIcon from "@mui/icons-material/PeopleAltOutlined";
 import AddIcon from "@mui/icons-material/Add";
+import ChatBubbleOutlineRoundedIcon from "@mui/icons-material/ChatBubbleOutlineRounded";
 
 import {
   addRoomMember,
@@ -31,6 +32,8 @@ import {
 import RoomMemberNode from "./room/RoomMemberNode";
 import RoomFan from "./room/RoomFan";
 import RoomLegend from "./room/RoomLegend";
+import RoomChat from "./room/RoomChat";
+import useOnlineUsers from "../../../presentation/chat/useOnlineUsers";
 
 export default function RoomDetail() {
   const navigate = useNavigate();
@@ -55,6 +58,11 @@ export default function RoomDetail() {
   const [drag, setDrag] = useState<string | null>(null);
   const [overStage, setOverStage] = useState(false);
   const [fanOpen, setFanOpen] = useState(false);
+  // The room chat: closed until the header icon is clicked.
+  const [chatOpen, setChatOpen] = useState(false);
+  const [chatUnseen, setChatUnseen] = useState(0);
+  // Who is connected right now: a green dot in the circle, and the chat's count.
+  const online = useOnlineUsers();
 
   const canManage = canManageWorkspace(workspace, user);
 
@@ -177,9 +185,23 @@ export default function RoomDetail() {
               .join(" · ")}
           </p>
         </div>
-
+        <button
+          type="button"
+          className={`room-chat-icon${chatOpen ? " is-open" : ""}`}
+          title={chatOpen ? "Close chat" : "Room chat"}
+          aria-label={chatUnseen ? `Room chat, ${chatUnseen} new` : "Room chat"}
+          aria-expanded={chatOpen}
+          onClick={() => {
+            setChatOpen((o) => !o);
+            setChatUnseen(0);
+          }}
+        >
+          <ChatBubbleOutlineRoundedIcon sx={{ fontSize: 20 }} />
+          {chatUnseen > 0 && <span className="room-chat-icon__badge">{chatUnseen > 99 ? "99+" : chatUnseen}</span>}
+        </button>
       </div>
 
+      <div className="room-split">
       <div className="cws__main">
         <div className="rmo__band">
           <span className="rmo__band-badge">{initials(room.name) || "R"}</span>
@@ -321,6 +343,7 @@ export default function RoomDetail() {
                   node={node}
                   canManage={canManage}
                   canOpen={canOpenMemberTasks(workspace, user, node.member.id)}
+                  online={online.has(String(node.member.id))}
                   tasksPath={tasksPath(node.member.id)}
                   onRemove={(id, name) => void dropMember(id, name)}
                 />
@@ -331,6 +354,19 @@ export default function RoomDetail() {
 
             <RoomLegend byRole={byRole} total={room.members.length} />
         </div>
+      </div>
+
+        <RoomChat
+          roomId={room.id}
+          roomName={room.name}
+          members={room.members}
+          me={String(user?.id ?? "")}
+          canManage={canManage}
+          online={online}
+          open={chatOpen}
+          onClose={() => setChatOpen(false)}
+          onUnseen={() => setChatUnseen((n) => n + 1)}
+        />
       </div>
 
 

@@ -24,6 +24,8 @@ export interface RoomMemberNodeProps {
   node: RingNode;
   canManage: boolean;
   canOpen: boolean;
+  // Connected right now: shown with a green dot.
+  online?: boolean;
   tasksPath: string;
   onRemove: (id: string, name: string) => void;
 }

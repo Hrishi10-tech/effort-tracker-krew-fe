@@ -1,7 +1,7 @@
 import dayjs from "dayjs";
 
-export const initialsOf = (name: string) =>
-  name
+export const initialsOf = (name: string | null | undefined) =>
+  (name ?? "")
     .split(" ")
     .filter(Boolean)
     .map((w) => w[0])

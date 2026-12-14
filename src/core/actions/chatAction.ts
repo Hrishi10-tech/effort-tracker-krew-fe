@@ -126,3 +126,39 @@ export const sendTyping = (to: string, typing: boolean) => chatSocket().emit("ch
 export type OnlinePerson = { id: string; name: string };
 
 export const fetchOnline = () => emitWithAck<{ people?: OnlinePerson[] }>("presence:list");
+
+// ── Room chat (the backend's docs/room-chat-api.md) ─────────────────────────
+
+export type RoomChatMessage = {
+  id: string;
+  roomId: string;
+  from: string;
+  fromName: string;
+  body: string;
+  replyTo: { id: string; from: string; fromName: string; body: string } | null;
+  createdAt: string;
+  // Live messages only: the sender's own temporary id.
+  clientId?: string;
+};
+
+export const fetchRoomMessages = async (roomId: string, before?: string) => {
+  const response = await userServiceMethood.getJson("/room-messages", { room: roomId, ...(before ? { before } : {}) });
+  return response.data?.data as { messages: RoomChatMessage[]; hasMore: boolean };
+};
+
+/** Joins the room's live channel; needed again after every reconnect. */
+export const joinRoomChat = (roomId: string) => emitWithAck<object>("room:join", { roomId });
+
+export const leaveRoomChat = (roomId: string) => chatSocket().emit("room:leave", { roomId });
+
+export const sendRoomMessage = (roomId: string, body: string, clientId: string, replyTo?: string) =>
+  emitWithAck<{ message?: RoomChatMessage }>("room:send", {
+    roomId,
+    body,
+    clientId,
+    ...(replyTo ? { replyTo } : {}),
+  });
+
+export const deleteRoomMessage = (id: string) => emitWithAck<object>("room:delete", { id });
+
+export const sendRoomTyping = (roomId: string, typing: boolean) => chatSocket().emit("room:typing", { roomId, typing });

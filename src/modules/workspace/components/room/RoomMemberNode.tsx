@@ -7,6 +7,7 @@ export default function RoomMemberNode({
   node: { member, left, top, side, dot },
   canManage,
   canOpen,
+  online = false,
   tasksPath,
   onRemove,
 }: RoomMemberNodeProps) {
@@ -14,6 +15,7 @@ export default function RoomMemberNode({
     <>
       <span className="rmo__avatar">
         {initials(member.fullName)}
+        {online && <span className="rmo__online" aria-label="Active now" />}
         {canManage && (
           <span
             role="button"
@@ -57,7 +59,7 @@ export default function RoomMemberNode({
       {canOpen ? (
         <Link
           to={tasksPath}
-          title={`${member.fullName} — open their tasks`}
+          title={`${member.fullName}${online ? " (active now)" : ""} — open their tasks`}
           className={`rmo__node rmo__node--${side}`}
           style={place}
         >
@@ -65,7 +67,7 @@ export default function RoomMemberNode({
         </Link>
       ) : (
         <div
-          title={`${member.fullName} — ${member.role}`}
+          title={`${member.fullName}${online ? " (active now)" : ""} — ${member.role}`}
           className={`rmo__node rmo__node--${side} rmo__node--static`}
           style={place}
         >

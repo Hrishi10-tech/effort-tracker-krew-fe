@@ -22,6 +22,14 @@ type Props = {
   // Resolves to an error to show, or null once it's gone.
   onDelete: (message: LocalMessage) => Promise<string | null>;
   onTyping: (typing: boolean) => void;
+  // Group chat (a room): names over others' messages, and who may delete.
+  group?: boolean;
+  nameOf?: (id: string) => string;
+  canDelete?: (message: LocalMessage) => boolean;
+  // Who is typing, when there can be several.
+  typingLabel?: string;
+  // Off where the chat sits on a page rather than opening on demand.
+  autoFocus?: boolean;
 };
 
 const MAX_BODY = 4000;
@@ -42,6 +50,11 @@ export default function ChatConversation({
   onRetry,
   onDelete,
   onTyping,
+  group = false,
+  nameOf: nameOfProp,
+  canDelete,
+  typingLabel,
+  autoFocus = true,
 }: Props) {
   const [draft, setDraft] = useState("");
   const [replying, setReplying] = useState<LocalMessage | null>(null);
@@ -79,7 +92,7 @@ export default function ChatConversation({
   }, [firstId, lastId, lastFrom, me, typing]);
 
   useEffect(() => {
-    box.current?.focus();
+    if (autoFocus) box.current?.focus();
     return () => {
       if (typingTimer.current) clearTimeout(typingTimer.current);
       if (confirmTimer.current) clearTimeout(confirmTimer.current);
@@ -166,7 +179,7 @@ export default function ChatConversation({
     setTimeout(() => setFlash((f) => (f === id ? null : f)), 1400);
   };
 
-  const nameOf = (id: string) => (id === me ? "You" : otherName);
+  const nameOf = (id: string) => (id === me ? "You" : nameOfProp ? nameOfProp(id) : otherName);
 
   // "Seen" goes under the last of my messages the other person has read.
   const lastSeenId = [...items].reverse().find((m) => m.from === me && m.readAt)?.id;
@@ -212,6 +225,7 @@ export default function ChatConversation({
                       flash === m.id ? " is-flash" : ""
                     }`}
                   >
+                    {group && !mine && !grouped && <span className="chat-msg__from">{nameOf(m.from)}</span>}
                     <div className="chat-msg__row">
                       <div className={`chat-bubble${m.status === "failed" ? " is-failed" : ""}`}>
                         {m.replyTo && (
@@ -238,7 +252,7 @@ export default function ChatConversation({
                           <FiCornerUpLeft />
                         </button>
                       )}
-                      {mine && m.status !== "sending" && (
+                      {m.status !== "sending" && (canDelete ? canDelete(m) : mine) && (
                         <button
                           type="button"
                           className={`chat-reply-btn chat-delete-btn${confirming === keyOf(m) ? " is-confirm" : ""}`}
@@ -276,6 +290,7 @@ export default function ChatConversation({
               <i />
               <i />
             </div>
+            {typingLabel && <span className="chat-typing__who">{typingLabel}</span>}
           </div>
         )}
       </div>
@@ -284,7 +299,7 @@ export default function ChatConversation({
         <div className="chat-replying">
           <FiCornerUpLeft />
           <span>
-            <b>Replying to {nameOf(replying.from) === "You" ? "yourself" : otherName}</b>
+            <b>Replying to {replying.from === me ? "yourself" : nameOf(replying.from)}</b>
             <small>{replying.body}</small>
           </span>
           <button type="button" className="chat-icon-btn" onClick={() => setReplying(null)} aria-label="Cancel reply">

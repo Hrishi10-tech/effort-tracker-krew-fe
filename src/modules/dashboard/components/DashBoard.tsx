@@ -21,7 +21,7 @@ import MyTasksView from "./MyTasksView";
 import ProfileView from "../../../presentation/ProfilePanel";
 import DashboardOverview from "./DashboardOverview";
 import UserOverview from "./UserOverview";
-import { WeeklyProgressChart, MyActiveTasks } from "./UserWidgets";
+import { WeeklyProgressChart } from "./UserWidgets";
 
 ChartJS.register(
   ArcElement,
@@ -164,12 +164,7 @@ const UserDashboard = () => {
 
             {!isManager && <UserOverview />}
 
-            {!isManager && (
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
-                <WeeklyProgressChart />
-                <MyActiveTasks onViewAll={() => setActiveTab("myTasks")} />
-              </div>
-            )}
+            {!isManager && <WeeklyProgressChart />}
 
           </>
         )}

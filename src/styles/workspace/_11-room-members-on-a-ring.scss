@@ -286,6 +286,18 @@
   box-shadow: 0 4px 14px rgba(124, 58, 237, 0.3);
 }
 
+// Active now: a green dot at the bottom right.
+.rmo__online {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--bg-card);
+  border-radius: 50%;
+  background: #22c55e;
+}
+
 // Removes a member. Sits on the avatar, inside the link to their tasks, so it
 // only appears on hover and stops the navigation it is nested in.
 .rmo__remove {
