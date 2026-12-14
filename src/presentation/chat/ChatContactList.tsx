@@ -38,10 +38,13 @@ export default function ChatContactList({
   onOpen,
   onOpenActive,
 }: Props) {
-  // Everyone else who is online, by name.
-  const activeNow = [...online]
-    .filter(([id]) => id !== me)
-    .sort((a, b) => a[1].localeCompare(b[1]));
+  // Everyone else who is online, by name; the search narrows it here.
+  const activeNow = [...online].filter(([id]) => id !== me).sort((a, b) => a[1].localeCompare(b[1]));
+  const query = search.trim().toLowerCase();
+  const activeShown = query ? activeNow.filter(([, name]) => name.toLowerCase().includes(query)) : activeNow;
+  // Online people are listed above, so the rest of the list leaves them out.
+  const byId = new Map(contacts.map((c) => [c.id, c]));
+  const others = contacts.filter((c) => !online.has(c.id));
 
   return (
     <>
@@ -55,32 +58,6 @@ export default function ChatContactList({
         />
       </label>
 
-      {!search.trim() && activeNow.length > 0 && (
-        <section className="chat-active" aria-label="Active now">
-          <h4>
-            Active now <span>{activeNow.length}</span>
-          </h4>
-          <ul>
-            {activeNow.map(([id, name]) => (
-              <li key={id}>
-                <button
-                  type="button"
-                  onClick={() => onOpenActive(id, name)}
-                  className={id === activeId ? "is-active" : ""}
-                  title={`Message ${name}`}
-                >
-                  <span className="chat-avatar">
-                    {initialsOf(name)}
-                    <i className="chat-avatar__dot" aria-label="Online" />
-                  </span>
-                  <small>{name.split(" ")[0]}</small>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
       <div
         className="chat-scroll"
         onScroll={(e) => {
@@ -88,15 +65,65 @@ export default function ChatContactList({
           if (hasMore && !loadingMore && el.scrollHeight - el.scrollTop - el.clientHeight < LOAD_MORE_PX) onLoadMore();
         }}
       >
+        {activeShown.length > 0 && (
+          <section aria-label="Active now">
+            <h4 className="chat-section">
+              <i className="chat-section__dot" />
+              Active now <span>{activeShown.length}</span>
+            </h4>
+            <ul className="chat-contacts">
+              {activeShown.map(([id, name]) => {
+                const c = byId.get(id);
+                return (
+                  <li key={id}>
+                    <button
+                      type="button"
+                      onClick={() => (c ? onOpen(c) : onOpenActive(id, name))}
+                      className={`${c?.unread ? "is-unread" : ""}${id === activeId ? " is-active" : ""}`}
+                    >
+                      <span className="chat-avatar">
+                        {initialsOf(name)}
+                        <i className="chat-avatar__dot" aria-label="Online" />
+                      </span>
+                      <span className="chat-contacts__main">
+                        <span className="chat-contacts__top">
+                          <b title={name}>{name}</b>
+                          {c?.isShared && (
+                            <FiShare2 className="chat-contacts__shared" aria-label="Shared user" title="Shared user" />
+                          )}
+                          {c?.last && <time>{shortTime(c.last.at)}</time>}
+                        </span>
+                        <span className="chat-contacts__bottom">
+                          {c?.last ? (
+                            <span className="chat-contacts__preview">
+                              {`${c.last.fromMe ? "You: " : ""}${c.last.body}`}
+                            </span>
+                          ) : (
+                            <span className="chat-contacts__online">Active now</span>
+                          )}
+                          {!!c?.unread && <span className="chat-badge">{c.unread > 99 ? "99+" : c.unread}</span>}
+                        </span>
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+            {(others.length > 0 || hasMore) && <h4 className="chat-section">All people</h4>}
+          </section>
+        )}
+
         {loading ? (
           <div className="chat-center">
             <RxSpinner size={48} fullscreen={false} />
           </div>
-        ) : !contacts.length ? (
-          <p className="chat-center chat-muted">{search.trim() ? "No one matches" : "No one to message yet"}</p>
+        ) : !others.length ? (
+          !activeShown.length && (
+            <p className="chat-center chat-muted">{search.trim() ? "No one matches" : "No one to message yet"}</p>
+          )
         ) : (
           <ul className="chat-contacts">
-            {contacts.map((c) => (
+            {others.map((c) => (
               <li key={c.id}>
                 <button
                   type="button"
@@ -105,7 +132,6 @@ export default function ChatContactList({
                 >
                   <span className="chat-avatar">
                     {initialsOf(c.name)}
-                    {online.has(c.id) && <i className="chat-avatar__dot" aria-label="Online" />}
                   </span>
                   <span className="chat-contacts__main">
                     <span className="chat-contacts__top">
@@ -117,7 +143,7 @@ export default function ChatContactList({
                     </span>
                     <span className="chat-contacts__bottom">
                       <span className="chat-contacts__preview">
-                        {c.last ? `${c.last.fromMe ? "You: " : ""}${c.last.body}` : ROLE_NAMES[c.role] ?? c.role}
+                        {c.last ? `${c.last.fromMe ? "You: " : ""}${c.last.body}` : (ROLE_NAMES[c.role] ?? c.role)}
                       </span>
                       {c.unread > 0 && <span className="chat-badge">{c.unread > 99 ? "99+" : c.unread}</span>}
                     </span>
