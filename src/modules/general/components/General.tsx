@@ -453,6 +453,7 @@ export default function General() {
         viewMode="list"
         onViewModeChange={() => undefined}
         hideViewTabs
+        meetCalendar
         isCompact={false}
         selectedDate={selectedDate}
         onShiftDay={(delta) => setSelectedDate((d) => shiftDay(d, delta))}

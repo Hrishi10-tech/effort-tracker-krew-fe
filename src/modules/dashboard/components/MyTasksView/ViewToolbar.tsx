@@ -1,9 +1,11 @@
-import type { ReactNode } from "react";
-import { motion } from "framer-motion";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import dayjs from "dayjs";
+import { AnimatePresence, motion } from "framer-motion";
 import CalendarMonthIcon from "@mui/icons-material/CalendarMonth";
 import KeyboardArrowLeftIcon from "@mui/icons-material/KeyboardArrowLeft";
 import KeyboardArrowRightIcon from "@mui/icons-material/KeyboardArrowRight";
 import { toDateInput } from "../../../../shared/utils/taskStatus";
+import MeetDayPicker from "../../../../shared/components/MeetDayPicker";
 import { PRIMARY_GRADIENT, TAB_SPRING, VIEW_TABS } from "./constants";
 import { formatDateLabel } from "./helpers";
 import type { ViewMode } from "./types";
@@ -20,6 +22,8 @@ type Props = {
   hideViewTabs?: boolean;
   /** Extra controls on the right of the bar. */
   actions?: ReactNode;
+  /** The calendar button opens the Meet-style day picker instead of the browser's. */
+  meetCalendar?: boolean;
 };
 
 const stepButtonClass =
@@ -36,9 +40,27 @@ export default function ViewToolbar({
   onPickDate,
   hideViewTabs = false,
   actions,
+  meetCalendar = false,
 }: Props) {
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const pickerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!pickerOpen) return;
+    const away = (e: MouseEvent) => {
+      if (!pickerRef.current?.contains(e.target as Node)) setPickerOpen(false);
+    };
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setPickerOpen(false);
+    document.addEventListener("mousedown", away);
+    document.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("mousedown", away);
+      document.removeEventListener("keydown", esc);
+    };
+  }, [pickerOpen]);
+
   return (
-    <div className="rounded-2xl shadow-sm px-3 sm:px-5 py-3 mb-4 sm:mb-5 flex flex-row justify-between items-center gap-2 sm:gap-3" style={{ backgroundColor: "var(--bg-card)", border: "1px solid var(--border-light)" }}>
+    <div className="relative rounded-2xl shadow-sm px-3 sm:px-5 py-3 mb-4 sm:mb-5 flex flex-row justify-between items-center gap-2 sm:gap-3" style={{ backgroundColor: "var(--bg-card)", border: "1px solid var(--border-light)" }}>
       <div className="flex items-center gap-2 sm:gap-3 flex-shrink-0">
         {!hideViewTabs && (
         <div
@@ -129,23 +151,57 @@ export default function ViewToolbar({
               <CalendarMonthIcon sx={{ fontSize: isCompact ? 12 : 14 }} />
               {formatDateLabel(selectedDate)}
             </button>
-            <div className="relative w-6 h-6 sm:w-8 sm:h-8 flex-shrink-0">
-              <input
-                type="date"
-                value={toDateInput(selectedDate)}
-                onChange={(e) => {
-                  if (e.target.value) onPickDate(new Date(e.target.value + "T00:00:00"));
-                }}
-                className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-                style={{ zIndex: 2 }}
-              />
-              <div
-                className="absolute inset-0 flex items-center justify-center transition"
-                style={{ border: "1px solid var(--border-light)", borderRadius: 8, zIndex: 1 }}
-              >
-                <CalendarMonthIcon sx={{ fontSize: 14, color: "var(--text-muted)" }} />
+            {meetCalendar ? (
+              <div className="day-pick-wrap" ref={pickerRef}>
+                <button
+                  type="button"
+                  className={`day-pick-wrap__btn${pickerOpen ? " is-open" : ""}`}
+                  onClick={() => setPickerOpen((o) => !o)}
+                  aria-label="Pick a date"
+                  aria-expanded={pickerOpen}
+                >
+                  <CalendarMonthIcon sx={{ fontSize: 14 }} />
+                </button>
+                <AnimatePresence>
+                  {pickerOpen && (
+                    <motion.div
+                      className="day-pick-wrap__pop"
+                      initial={{ opacity: 0, y: -8, scale: 0.97 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: -8, scale: 0.97 }}
+                      transition={{ duration: 0.18, ease: "easeOut" }}
+                    >
+                      <MeetDayPicker
+                        value={dayjs(selectedDate)}
+                        onConfirm={(day) => {
+                          onPickDate(day.toDate());
+                          setPickerOpen(false);
+                        }}
+                        onCancel={() => setPickerOpen(false)}
+                      />
+                    </motion.div>
+                  )}
+                </AnimatePresence>
               </div>
-            </div>
+            ) : (
+              <div className="relative w-6 h-6 sm:w-8 sm:h-8 flex-shrink-0">
+                <input
+                  type="date"
+                  value={toDateInput(selectedDate)}
+                  onChange={(e) => {
+                    if (e.target.value) onPickDate(new Date(e.target.value + "T00:00:00"));
+                  }}
+                  className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                  style={{ zIndex: 2 }}
+                />
+                <div
+                  className="absolute inset-0 flex items-center justify-center transition"
+                  style={{ border: "1px solid var(--border-light)", borderRadius: 8, zIndex: 1 }}
+                >
+                  <CalendarMonthIcon sx={{ fontSize: 14, color: "var(--text-muted)" }} />
+                </div>
+              </div>
+            )}
             <button onClick={() => onShiftDay(1)} className={stepButtonClass} style={stepButtonStyle}>
               <KeyboardArrowRightIcon sx={{ fontSize: 16, color: "var(--text-muted)" }} />
             </button>

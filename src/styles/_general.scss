@@ -192,3 +192,87 @@
     }
   }
 }
+
+// ─── Meet-style day picker on the toolbar (ViewToolbar meetCalendar) ───
+// The popover hangs off the toolbar card (not the button), so it lines up
+// with the card's left edge at every width.
+.day-pick-wrap {
+  flex-shrink: 0;
+
+  &__btn {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border: 1px solid var(--border-light);
+    border-radius: 8px;
+    color: var(--text-muted);
+    background: var(--bg-card);
+    cursor: pointer;
+    transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+
+    &:hover,
+    &.is-open {
+      color: #7c3aed;
+      border-color: #a78bfa;
+      background: rgba(124, 58, 237, 0.08);
+    }
+    @media (max-width: 640px) {
+      width: 24px;
+      height: 24px;
+    }
+  }
+  // Floats under the button, so the list below doesn't move.
+  &__pop {
+    position: absolute;
+    top: calc(100% + 8px);
+    left: 12px;
+    z-index: 30;
+    width: min(400px, calc(100% - 24px));
+    transform-origin: top left;
+
+    > .meet-pick {
+      box-shadow: 0 18px 40px rgba(15, 23, 42, 0.18);
+    }
+  }
+}
+
+.meet-day-pick {
+  // The day strip between its own arrows.
+  &__days {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    padding-left: 4px;
+    padding-right: 4px;
+    border-bottom: 1px solid var(--border-light);
+
+    .meet-pick__strip {
+      flex: 1;
+      min-width: 0;
+      padding-left: 4px;
+      padding-right: 4px;
+      border-bottom: 0;
+    }
+  }
+  &__today {
+    flex-shrink: 0;
+    padding: 6px 12px;
+    border: 1px solid rgba(255, 255, 255, 0.5);
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+    color: #fff;
+    background: rgba(255, 255, 255, 0.14);
+    cursor: pointer;
+    transition: background 0.15s ease;
+
+    &:hover:not(:disabled) {
+      background: rgba(255, 255, 255, 0.24);
+    }
+    &:disabled {
+      opacity: 0.5;
+      cursor: default;
+    }
+  }
+}
