@@ -45,6 +45,7 @@ import type { TaskGroup } from "../../dashboard/types";
 import { OptionSelect } from "../../settings/components/TaskReports/ReportConfig";
 import type { formUserData } from "../../../shared/types/User";
 import { useGeneralTasks, type GeneralRoom, type GeneralTask } from "../useGeneralTasks";
+import GeneralExport from "./GeneralExport";
 
 const placeOf = (row: GroupedTask) => row.tasks[0] as GeneralTask | undefined;
 
@@ -433,6 +434,7 @@ export default function General() {
             Create tasks in your workspace rooms, or General tasks with no project, and track them in one list.
           </p>
         </div>
+        <GeneralExport role={role} name={user?.fullName ?? "Me"} />
         <button
           type="button"
           className="gen-btn gen-btn--outline"

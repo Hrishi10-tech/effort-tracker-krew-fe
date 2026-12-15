@@ -617,16 +617,19 @@ export default function ChatConversation({
                                   <FiCornerUpLeft /> Reply
                                 </button>
                               )}
-                              <button
-                                type="button"
-                                role="menuitem"
-                                onClick={() => {
-                                  setMenu(null);
-                                  void copy(m);
-                                }}
-                              >
-                                <FiCopy /> Copy
-                              </button>
+                              {/* A meeting card's text is just its link; Join already opens it. */}
+                              {!meetLinkOf(m.body) && (
+                                <button
+                                  type="button"
+                                  role="menuitem"
+                                  onClick={() => {
+                                    setMenu(null);
+                                    void copy(m);
+                                  }}
+                                >
+                                  <FiCopy /> Copy
+                                </button>
+                              )}
                               {sent && onInfo && (
                                 <button
                                   type="button"

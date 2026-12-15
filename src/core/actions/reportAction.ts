@@ -129,3 +129,25 @@ export const fetchTeamReport = async (
   const res = await service(role).getJson("/reports/team", clean(params));
   return res.data.data;
 };
+
+export interface RoomReport {
+  room: { id: string; name: string | null };
+  range: ReportRange;
+  member_count: number;
+  totals: ReportTotals;
+  previous: ReportPrevious;
+  daily: ReportDay[];
+  by_status: { name: string; count: number }[];
+  by_priority: { name: string; count: number }[];
+  members: TeamMemberRow[];
+}
+
+// Rooms live under the user prefix for every role, so this always goes there.
+export const fetchRoomReport = async (params: {
+  room_id: string;
+  from: string;
+  to: string;
+}): Promise<RoomReport> => {
+  const res = await userServiceMethood.getJson("/reports/room", clean(params));
+  return res.data.data;
+};

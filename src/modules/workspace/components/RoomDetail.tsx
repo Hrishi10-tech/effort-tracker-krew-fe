@@ -5,6 +5,7 @@ import ArrowBackRoundedIcon from "@mui/icons-material/ArrowBackRounded";
 import PeopleAltOutlinedIcon from "@mui/icons-material/PeopleAltOutlined";
 import AddIcon from "@mui/icons-material/Add";
 import ForumRoundedIcon from "@mui/icons-material/ForumRounded";
+import InsightsRoundedIcon from "@mui/icons-material/InsightsRounded";
 
 import { addRoomMember, fetchWorkspace, removeRoomMember } from "../../../core/actions/workspaceAction";
 import { fetchAssignablePeople } from "../data/assignablePeople";
@@ -19,6 +20,7 @@ import RoomMemberNode from "./room/RoomMemberNode";
 import RoomFan from "./room/RoomFan";
 import RoomLegend from "./room/RoomLegend";
 import RoomChat from "./room/RoomChat";
+import RoomWorkGraph from "./room/RoomWorkGraph";
 import useOnlineUsers from "../../../presentation/chat/useOnlineUsers";
 import { fetchRoomMessages } from "../../../core/actions/chatAction";
 
@@ -50,6 +52,8 @@ export default function RoomDetail() {
   const [chatUnseen, setChatUnseen] = useState(0);
   // Still on screen while its closing animation plays; the members wait for it.
   const [chatShown, setChatShown] = useState(false);
+  // The room's work graph, opened from the header.
+  const [graphOpen, setGraphOpen] = useState(false);
   // Who is connected right now: a green dot in the circle, and the chat's count.
   const online = useOnlineUsers();
 
@@ -198,12 +202,27 @@ export default function RoomDetail() {
         </div>
         <button
           type="button"
+          className={`room-chat-icon room-chat-icon--graph${graphOpen ? " is-open" : ""}`}
+          title={graphOpen ? "Back to the room" : "Work graph"}
+          aria-label="Work graph"
+          aria-pressed={graphOpen}
+          onClick={() => {
+            // One view at a time: the graph closes the chat.
+            if (!graphOpen) setChatOpen(false);
+            setGraphOpen(!graphOpen);
+          }}
+        >
+          <InsightsRoundedIcon sx={{ fontSize: 28 }} />
+        </button>
+        <button
+          type="button"
           className={`room-chat-icon${chatOpen ? " is-open" : ""}${chatUnseen > 0 ? " has-new" : ""}`}
           title={chatOpen ? "Close chat" : "Room chat"}
           aria-label={chatUnseen ? `Room chat, ${chatUnseen} new` : "Room chat"}
           aria-expanded={chatOpen}
           onClick={() => {
             if (!chatOpen) setChatShown(true);
+            setGraphOpen(false);
             setChatOpen(!chatOpen);
             setChatUnseen(0);
           }}
@@ -225,7 +244,7 @@ export default function RoomDetail() {
 
       <div className="room-split">
         {/* The chat takes the members' place while open or closing; hidden, not unmounted, so the ring keeps its state. */}
-        <div className="cws__main" hidden={chatOpen || chatShown}>
+        <div className="cws__main" hidden={chatOpen || chatShown || graphOpen}>
           <div className="rmo__band">
             <span className="rmo__band-badge">{initials(room.name) || "R"}</span>
             <div style={{ minWidth: 0, flex: 1 }}>
@@ -364,6 +383,13 @@ export default function RoomDetail() {
             <RoomLegend byRole={byRole} total={room.members.length} />
           </div>
         </div>
+
+        {/* Waits for the chat's closing animation, like the members do. */}
+        {graphOpen && !chatShown && (
+          <div className="cws__main">
+            <RoomWorkGraph roomId={room.id} roomName={room.name} onClose={() => setGraphOpen(false)} />
+          </div>
+        )}
 
         <RoomChat
           roomId={room.id}
