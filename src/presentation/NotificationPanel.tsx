@@ -14,6 +14,7 @@ import {
   FiMessageSquare,
   FiAtSign,
   FiVideo,
+  FiVideoOff,
   FiCalendar,
   FiAward,
   FiStar,
@@ -60,6 +61,7 @@ const typeConfig: Record<string, { icon: React.ReactNode; color: string; bg: str
   room_meeting:           { icon: <FiVideo size={12} />,         color: "#7c3aed", bg: "#f5f3ff" },
   room_meeting_scheduled: { icon: <FiCalendar size={12} />,      color: "#7c3aed", bg: "#f5f3ff" },
   room_meeting_starting:  { icon: <FiVideo size={12} />,         color: "#dc2626", bg: "#fee2e2" },
+  room_meeting_cancelled: { icon: <FiVideoOff size={12} />,      color: "#64748b", bg: "#f1f5f9" },
 
   release_announcement:   { icon: <FiStar size={12} />,           color: "#ad21db", bg: "#fae8ff" },
 };

@@ -223,7 +223,17 @@ export const sendRoomMessage = (
 
 export const deleteRoomMessage = (id: string) => emitWithAck<object>("room:delete", { id });
 
-/** Marks a shared meeting ended (host or manager); the room's chat gets `room:meeting-ended`. */
+/** `room:meeting-ended`: a meeting ended, or (ended before its time) cancelled. */
+export type RoomMeetingEnded = {
+  id: string;
+  roomId: string;
+  meeting: RoomMeetingState;
+  cancelled: boolean;
+  roomName: string | null;
+  workspaceName: string | null;
+};
+
+/** Marks a shared meeting ended (host or manager); the room's members get `room:meeting-ended`. */
 export const endRoomMeeting = (id: string) =>
   emitWithAck<{ id?: string; roomId?: string; meeting?: RoomMeetingState }>("room:meet-end", { id });
 

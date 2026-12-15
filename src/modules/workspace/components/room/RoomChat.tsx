@@ -178,12 +178,29 @@ function RoomChatInner({ roomId, roomName, members, me, canManage, online, open,
     setInfoFor(null);
     setMeetOpen(false);
 
+    let joinedBefore = false;
     const join = async () => {
       setConnected(true);
       const res = await joinRoomChat(roomId);
       if (!alive) return;
       setJoinError(res.ok ? null : res.error || "Couldn't open the room chat");
       setJoined(res.ok);
+      if (!res.ok) return;
+      // Back after a dropped connection: a meeting may have been ended or
+      // cancelled meanwhile, so take the newest page's meeting states again.
+      if (joinedBefore) {
+        fetchRoomMessages(roomId)
+          .then((latest) => {
+            if (!alive) return;
+            const fresh = new Map(latest.messages.filter((m) => m.meeting).map((m) => [m.id, m.meeting]));
+            setThread((t) => ({
+              ...t,
+              items: t.items.map((m) => (fresh.has(m.id) ? { ...m, meeting: fresh.get(m.id) } : m)),
+            }));
+          })
+          .catch(() => {});
+      }
+      joinedBefore = true;
     };
     const onDisconnect = () => {
       setConnected(false);

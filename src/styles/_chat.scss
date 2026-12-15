@@ -1537,121 +1537,185 @@
   }
 }
 
-// "Start a Google Meet" (RoomMeetPanel.tsx): the Message info column, with
-// two numbered steps and a share button. Plain and still: no motion.
+// "Start a Google Meet" (RoomMeetPanel.tsx): a Now / Schedule toggle, the
+// link with Get link inside it, and for a schedule a name and a time.
 .room-meet {
-  &__intro {
-    margin: 0 0 18px;
-    font-size: 13px;
-    line-height: 1.5;
-    color: var(--text-muted);
-
-    b {
-      color: var(--text-primary);
-    }
+  .room-info__body {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
   }
-  &__steps {
-    margin: 0 0 18px;
-    padding: 0;
-    list-style: none;
 
-    li {
-      position: relative;
-      display: flex;
-      gap: 12px;
-      padding-bottom: 20px;
-
-      // The line joining step 1 to step 2.
-      &:not(:last-child)::before {
-        content: "";
-        position: absolute;
-        top: 28px;
-        bottom: 4px;
-        left: 13px;
-        width: 2px;
-        border-radius: 1px;
-        background: var(--border-light);
-      }
-      &:last-child {
-        padding-bottom: 0;
-      }
-      > div {
-        flex: 1;
-        min-width: 0;
-      }
-      b {
-        display: block;
-        margin-top: 4px;
-        font-size: 13px;
-        color: var(--text-primary);
-      }
-      p {
-        margin: 2px 0 10px;
-        font-size: 12px;
-        line-height: 1.45;
-        color: var(--text-muted);
-      }
-    }
-    li.is-done .room-meet__num {
-      color: #fff;
-      background: #16a34a;
-    }
-    input {
-      width: 100%;
-      margin-top: 8px;
-      padding: 10px 12px;
-      border-radius: 10px;
-      border: 1px solid var(--border-light);
-      background: var(--bg-surface);
-      color: var(--text-primary);
-      font-size: 13px;
-
-      &:focus {
-        outline: 0;
-        border-color: #a78bfa;
-        box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.12);
-      }
-      &[aria-invalid="true"] {
-        border-color: #f87171;
-      }
-    }
-  }
-  &__num {
+  &__logo {
     display: grid;
     place-items: center;
     flex-shrink: 0;
-    width: 28px;
-    height: 28px;
-    border-radius: 50%;
-    font-size: 12px;
-    font-weight: 700;
-    color: #7c3aed;
-    background: rgba(124, 58, 237, 0.12);
+    width: 26px;
+    height: 26px;
+    border-radius: 8px;
+    font-size: 13px;
+    color: #fff;
+    background: linear-gradient(135deg, #ad21db 0%, #7c3aed 100%);
   }
-  &__create {
+
+  &__toggle {
+    display: flex;
+    gap: 4px;
+    padding: 3px;
+    border-radius: 999px;
+    background: var(--bg-hover);
+
+    button {
+      position: relative;
+      flex: 1;
+      padding: 6px 10px;
+      border: 0;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+      background: none;
+      cursor: pointer;
+      transition: color 0.2s ease;
+
+      &.is-active {
+        color: #fff;
+      }
+    }
+  }
+  // The violet pill that slides between Now and Schedule.
+  &__toggle-pill {
+    position: absolute;
+    inset: 0;
+    border-radius: 999px;
+    background: linear-gradient(115deg, #6d28d9 0%, #7c3aed 55%, #a855f7 100%);
+    box-shadow: 0 4px 12px rgba(124, 58, 237, 0.3);
+  }
+  &__toggle-label {
+    position: relative;
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     gap: 6px;
-    padding: 8px 14px;
-    border: 1px solid rgba(124, 58, 237, 0.3);
+  }
+  // "Scheduled from the invite": a pasted invite filled in the time.
+  &__filled {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    margin: -2px 0 0;
+    padding: 9px 11px;
+    border: 1px solid rgba(34, 197, 94, 0.35);
     border-radius: 10px;
+    font-size: 12px;
+    line-height: 1.4;
+    color: var(--text-primary);
+    background: rgba(34, 197, 94, 0.08);
+
+    svg {
+      flex-shrink: 0;
+      margin-top: 2px;
+      color: #16a34a;
+    }
+    span {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+    b {
+      color: #15803d;
+    }
+  }
+  // Slides open under the link; overflow hidden while its height animates.
+  &__schedule {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    overflow: hidden;
+  }
+
+  &__input,
+  &__link {
+    width: 100%;
+    border: 1px solid var(--border-light);
+    border-radius: 10px;
+    background: var(--bg-surface);
+    color: var(--text-primary);
     font-size: 13px;
+  }
+  &__input {
+    padding: 9px 11px;
+
+    &:focus {
+      outline: 0;
+      border-color: #a78bfa;
+    }
+    &[aria-invalid="true"] {
+      border-color: #f87171;
+    }
+  }
+  &__link {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 3px 3px 11px;
+
+    &:focus-within {
+      border-color: #a78bfa;
+    }
+    &.is-invalid {
+      border-color: #f87171;
+    }
+    &.is-valid {
+      border-color: #22c55e;
+    }
+    input {
+      flex: 1;
+      min-width: 0;
+      padding: 6px 0;
+      border: 0;
+      outline: 0;
+      background: none;
+      color: inherit;
+      font-size: 13px;
+    }
+  }
+  &__link-ok {
+    flex-shrink: 0;
+    margin-right: 8px;
+    color: #16a34a;
+  }
+  &__get {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    flex-shrink: 0;
+    padding: 6px 10px;
+    border: 0;
+    border-radius: 7px;
+    font-size: 12px;
     font-weight: 600;
     color: #7c3aed;
-    background: rgba(124, 58, 237, 0.06);
+    background: rgba(124, 58, 237, 0.1);
     cursor: pointer;
 
     &:hover {
-      background: rgba(124, 58, 237, 0.12);
+      background: rgba(124, 58, 237, 0.18);
     }
   }
   &__error {
-    margin: 6px 0 0 !important;
-    color: #dc2626 !important;
+    margin: -4px 0 0;
+    font-size: 12px;
+    color: #dc2626;
   }
   &__share {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
     width: 100%;
-    padding: 11px 16px;
+    margin-top: 4px;
+    padding: 10px 16px;
     border: 0;
     border-radius: 10px;
     font-size: 13px;
@@ -1670,6 +1734,307 @@
   }
 }
 
+// MeetDateTimePicker.tsx: a violet summary, a strip of days, a time wheel.
+.meet-pick {
+  border: 1px solid var(--border-light);
+  border-radius: 16px;
+  background: var(--bg-card);
+  overflow: hidden;
+
+  &__summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 12px 14px;
+    color: #fff;
+    background: linear-gradient(115deg, #6d28d9 0%, #7c3aed 50%, #a855f7 100%);
+  }
+  &__date {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+
+    > b {
+      display: grid;
+      place-items: center;
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      font-size: 20px;
+      font-weight: 800;
+      background: rgba(255, 255, 255, 0.18);
+    }
+    > span {
+      display: flex;
+      flex-direction: column;
+      font-size: 12px;
+      line-height: 1.3;
+      opacity: 0.9;
+    }
+    small {
+      font-size: 13px;
+      font-weight: 700;
+      opacity: 1;
+    }
+  }
+  &__clock {
+    font-size: 22px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+
+    small {
+      margin-left: 3px;
+      font-size: 11px;
+      font-weight: 700;
+      opacity: 0.85;
+    }
+  }
+
+  // ─── Month bar and month grid ───────────────────────────────
+  &__month {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 8px 2px;
+  }
+  &__month-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border: 0;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text-primary);
+    background: none;
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease;
+
+    svg {
+      font-size: 14px;
+      color: #7c3aed;
+      transition: transform 0.2s ease;
+    }
+    &:hover {
+      background: rgba(124, 58, 237, 0.08);
+    }
+    &.is-open {
+      color: #7c3aed;
+      background: rgba(124, 58, 237, 0.1);
+
+      svg {
+        transform: rotate(180deg);
+      }
+    }
+  }
+  &__nav {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 30px;
+    height: 30px;
+    border: 0;
+    border-radius: 50%;
+    font-size: 16px;
+    color: var(--text-muted);
+    background: none;
+    cursor: pointer;
+
+    &:hover:not(:disabled) {
+      color: #7c3aed;
+      background: rgba(124, 58, 237, 0.08);
+    }
+    &:disabled {
+      opacity: 0.3;
+      cursor: default;
+    }
+  }
+  &__months {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+    padding: 8px 12px 12px;
+    border-bottom: 1px solid var(--border-light);
+
+    button {
+      position: relative;
+      padding: 9px 0;
+      border: 1px solid var(--border-light);
+      border-radius: 10px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-primary);
+      background: var(--bg-surface);
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+
+      &:hover:not(:disabled):not(.is-active) {
+        border-color: #a78bfa;
+        color: #7c3aed;
+      }
+      &:disabled {
+        opacity: 0.35;
+        cursor: default;
+      }
+      // This month: a violet dot.
+      &.is-current::after {
+        content: "";
+        position: absolute;
+        top: 5px;
+        right: 6px;
+        width: 5px;
+        height: 5px;
+        border-radius: 50%;
+        background: #7c3aed;
+      }
+      &.is-active {
+        border-color: transparent;
+        color: #fff;
+        background: linear-gradient(160deg, #ad21db 0%, #7c3aed 100%);
+        box-shadow: 0 5px 12px rgba(124, 58, 237, 0.3);
+
+        &::after {
+          background: #fff;
+        }
+      }
+    }
+  }
+
+  // ─── Days ────────────────────────────────────────────────────
+  &__strip {
+    position: relative;
+    display: flex;
+    gap: 6px;
+    padding: 6px 12px 12px;
+    border-bottom: 1px solid var(--border-light);
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar {
+      display: none;
+    }
+  }
+  &__day {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    flex-shrink: 0;
+    width: 46px;
+    padding: 6px 0;
+    border: 1px solid var(--border-light);
+    border-radius: 12px;
+    line-height: 1.25;
+    color: var(--text-primary);
+    background: var(--bg-surface);
+    scroll-snap-align: center;
+    cursor: pointer;
+    transition: background 0.18s ease, border-color 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease;
+
+    small {
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+    b {
+      font-size: 16px;
+      font-weight: 800;
+    }
+    &:hover:not(.is-active):not(:disabled) {
+      border-color: #a78bfa;
+    }
+    &:disabled {
+      opacity: 0.35;
+      cursor: default;
+    }
+    &.is-active {
+      border-color: transparent;
+      color: #fff;
+      background: linear-gradient(160deg, #ad21db 0%, #7c3aed 100%);
+      box-shadow: 0 6px 14px rgba(124, 58, 237, 0.35);
+      transform: translateY(-1px);
+
+      small {
+        color: rgba(255, 255, 255, 0.85);
+      }
+    }
+  }
+}
+
+// ─── Time wheel ────────────────────────────────────────────────
+// Five rows of 34px show; the centre one, under the band, is the pick.
+.meet-wheels {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 6px 16px;
+  background: var(--bg-surface);
+
+  // The highlight band across all three wheels.
+  &::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 12px;
+    right: 12px;
+    height: 34px;
+    margin-top: -17px;
+    border-radius: 10px;
+    background: rgba(124, 58, 237, 0.1);
+    border: 1px solid rgba(124, 58, 237, 0.25);
+    pointer-events: none;
+  }
+  &__colon {
+    position: relative;
+    font-size: 18px;
+    font-weight: 800;
+    color: #7c3aed;
+  }
+}
+.meet-wheel {
+  position: relative;
+  width: 62px;
+  height: 170px;
+  padding: 68px 0;
+  overflow-y: auto;
+  scroll-snap-type: y mandatory;
+  scrollbar-width: none;
+  // Rows fade out towards the top and bottom.
+  mask-image: linear-gradient(to bottom, transparent, #000 32%, #000 68%, transparent);
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+  &:focus-visible {
+    outline: 0;
+  }
+
+  &__item {
+    height: 34px;
+    display: grid;
+    place-items: center;
+    scroll-snap-align: center;
+    font-size: 15px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--text-muted);
+    cursor: pointer;
+    transition: color 0.15s ease, font-size 0.15s ease;
+
+    &.is-active {
+      font-size: 18px;
+      font-weight: 800;
+      color: #6d28d9;
+    }
+  }
+}
+
 // The header's video button while its panel is open.
 .room-chat__meet.is-open {
   color: #6d28d9;
@@ -1682,6 +2047,14 @@
 
   .chat-toast__at {
     background: #7c3aed;
+  }
+}
+// A cancelled meeting: red edge and badge.
+.chat-toast--cancelled {
+  border-left-color: #dc2626;
+
+  .chat-toast__at {
+    background: #dc2626;
   }
 }
 .chat-toast__join {
@@ -1715,44 +2088,6 @@
 .chat-meet.is-ended .chat-meet__icon {
   color: rgba(255, 255, 255, 0.7);
   background: rgba(255, 255, 255, 0.12);
-}
-
-// RoomMeetPanel: "Start now" / "Schedule", the time hint, and a share error.
-.room-meet__tabs {
-  display: flex;
-  gap: 4px;
-  margin-bottom: 16px;
-  padding: 4px;
-  border-radius: 10px;
-  background: var(--bg-hover);
-
-  button {
-    flex: 1;
-    padding: 7px 10px;
-    border: 0;
-    border-radius: 7px;
-    font-size: 13px;
-    font-weight: 600;
-    color: var(--text-muted);
-    background: none;
-    cursor: pointer;
-
-    &.is-active {
-      color: #6d28d9;
-      background: var(--bg-card);
-      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
-    }
-  }
-}
-
-.room-meet__hint {
-  margin: 6px 0 0 !important;
-  font-weight: 600;
-  color: #7c3aed !important;
-}
-
-.room-meet__error--block {
-  margin: 0 0 12px !important;
 }
 
 // A meeting card's second line ("Scheduled by …") under its time.

@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from "framer-motion";
-import { FiAtSign, FiCalendar, FiCornerUpLeft, FiHash, FiVideo, FiX } from "react-icons/fi";
+import { FiAtSign, FiCalendar, FiCornerUpLeft, FiHash, FiVideo, FiVideoOff, FiX } from "react-icons/fi";
 
 import { initialsOf } from "./chatUtils";
 
@@ -18,6 +18,8 @@ export type ChatToast = {
     meetLink?: string;
     // One scheduled for later: a heads-up with a calendar badge, no Join.
     scheduled?: boolean;
+    // A scheduled one called off: a heads-up with a crossed-out camera.
+    cancelled?: boolean;
     // Replaces "New message in" for meeting popups.
     heading?: string;
   };
@@ -45,13 +47,15 @@ export default function ChatToasts({ toasts, offset, onOpen, onDismiss }: Props)
             exit={{ opacity: 0, x: 40 }}
             transition={{ type: "spring", damping: 26, stiffness: 320 }}
             className={`chat-toast${
-              t.room?.meetLink || t.room?.scheduled
-                ? " chat-toast--meet"
-                : t.room?.mentioned
-                  ? " chat-toast--mention"
-                  : t.room
-                    ? " chat-toast--room"
-                    : ""
+              t.room?.cancelled
+                ? " chat-toast--meet chat-toast--cancelled"
+                : t.room?.meetLink || t.room?.scheduled
+                  ? " chat-toast--meet"
+                  : t.room?.mentioned
+                    ? " chat-toast--mention"
+                    : t.room
+                      ? " chat-toast--room"
+                      : ""
             }`}
             role="status"
           >
@@ -60,7 +64,9 @@ export default function ChatToasts({ toasts, offset, onOpen, onDismiss }: Props)
                 {initialsOf(t.name)}
                 {t.room && (
                   <i className="chat-toast__at">
-                    {t.room.scheduled ? (
+                    {t.room.cancelled ? (
+                      <FiVideoOff />
+                    ) : t.room.scheduled ? (
                       <FiCalendar />
                     ) : t.room.meetLink ? (
                       <FiVideo />

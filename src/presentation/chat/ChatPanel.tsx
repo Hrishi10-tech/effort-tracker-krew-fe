@@ -21,6 +21,7 @@ import {
   type ChatDeleted,
   type ChatMessage,
   type RoomMeetingNotice,
+  type RoomMeetingEnded,
   type RoomNotice,
 } from "../../core/actions/chatAction";
 import ChatContactList from "./ChatContactList";
@@ -82,7 +83,7 @@ export default function ChatPanel() {
       setToasts((t) =>
         [...t.filter((x) => x.contactId !== contactId), { id, contactId, name, body, room }].slice(-MAX_TOASTS)
       );
-      setTimeout(() => dismissToast(id), room?.meetLink || room?.scheduled ? MEETING_TOAST_MS : TOAST_MS);
+      setTimeout(() => dismissToast(id), room?.meetLink || room?.scheduled || room?.cancelled ? MEETING_TOAST_MS : TOAST_MS);
     },
     [dismissToast]
   );
@@ -340,10 +341,28 @@ export default function ChatPanel() {
       }
     };
 
+    // A scheduled meeting in one of my rooms was cancelled, wherever I am: a
+    // heads-up (and the bell has it). The room's chat updates its own card.
+    const onRoomMeetingEnded = (e: RoomMeetingEnded) => {
+      if (!e.cancelled || e.meeting.endedBy === me) return;
+      notificationsChanged();
+      const what = e.meeting.title || "Meeting";
+      const when = e.meeting.scheduledFor ? dayjs(e.meeting.scheduledFor).format("ddd D MMM, h:mm A") : "";
+      pushToast(`meet:${e.roomId}`, e.meeting.endedByName || "Someone", `${what} cancelled${when ? ` · was for ${when}` : ""}`, {
+        roomId: e.roomId,
+        roomName: e.roomName ?? "",
+        workspaceName: e.workspaceName ?? "",
+        mentioned: false,
+        heading: "Cancelled a meeting in",
+        cancelled: true,
+      });
+    };
+
     socket.on("presence", onPresence);
     socket.on("room:notify", onRoomMessage);
     socket.on("room:mention", onRoomMention);
     socket.on("room:meeting", onRoomMeeting);
+    socket.on("room:meeting-ended", onRoomMeetingEnded);
     if (socket.connected) onConnect();
 
     const timers = typingTimers.current;
@@ -359,6 +378,7 @@ export default function ChatPanel() {
       socket.off("room:notify", onRoomMessage);
       socket.off("room:mention", onRoomMention);
       socket.off("room:meeting", onRoomMeeting);
+      socket.off("room:meeting-ended", onRoomMeetingEnded);
       Object.values(timers).forEach(clearTimeout);
       closeChatSocket();
     };
