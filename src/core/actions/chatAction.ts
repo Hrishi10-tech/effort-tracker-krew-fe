@@ -139,11 +139,66 @@ export type RoomChatMessage = {
   createdAt: string;
   // Live messages only: the sender's own temporary id.
   clientId?: string;
+  // A Google Meet shared in the chat.
+  meeting?: RoomMeetingState;
+};
+
+/** A shared Google Meet: ended* null while it's on; scheduledFor null for one started there and then. */
+export type RoomMeetingState = {
+  endedAt: string | null;
+  endedBy: string | null;
+  endedByName: string | null;
+  scheduledFor: string | null;
+  title: string | null;
+};
+
+/** `room:meeting`: started now, scheduled for later, or a scheduled one starting. */
+export type RoomMeetingNotice = RoomNotice & {
+  phase: "started" | "scheduled" | "starting";
+  scheduledFor: string | null;
+  title: string | null;
 };
 
 export const fetchRoomMessages = async (roomId: string, before?: string) => {
   const response = await userServiceMethood.getJson("/room-messages", { room: roomId, ...(before ? { before } : {}) });
-  return response.data?.data as { messages: RoomChatMessage[]; hasMore: boolean };
+  return response.data?.data as {
+    messages: RoomChatMessage[];
+    hasMore: boolean;
+    workspaceId?: string;
+    // Newest page only: how far everyone has read.
+    reads?: RoomRead[];
+  };
+};
+
+/** Someone has seen the room's messages up to readAt. */
+export type RoomRead = { userId: string; name: string; readAt: string };
+
+/** "Message info": who has seen one room message, and when (null: before times were kept). */
+export type RoomMessageInfo = {
+  id: string;
+  sentAt: string;
+  seen: { userId: string; name: string; seenAt: string | null }[];
+  notSeen: { userId: string; name: string }[];
+};
+
+export const fetchRoomMessageInfo = async (id: string) => {
+  const response = await userServiceMethood.getJson("/room-message-info", { id });
+  return response.data?.data as RoomMessageInfo;
+};
+
+/**
+ * A new message in one of my rooms, wherever I am: `room:notify`, or
+ * `room:mention` when it @-mentions me.
+ */
+export type RoomNotice = {
+  roomId: string;
+  roomName: string;
+  workspaceId: string;
+  workspaceName: string;
+  messageId: string;
+  from: string;
+  fromName: string;
+  body: string;
 };
 
 /** Joins the room's live channel; needed again after every reconnect. */
@@ -151,14 +206,42 @@ export const joinRoomChat = (roomId: string) => emitWithAck<object>("room:join",
 
 export const leaveRoomChat = (roomId: string) => chatSocket().emit("room:leave", { roomId });
 
-export const sendRoomMessage = (roomId: string, body: string, clientId: string, replyTo?: string) =>
+export const sendRoomMessage = (
+  roomId: string,
+  body: string,
+  clientId: string,
+  replyTo?: string,
+  mentions?: string[]
+) =>
   emitWithAck<{ message?: RoomChatMessage }>("room:send", {
     roomId,
     body,
     clientId,
     ...(replyTo ? { replyTo } : {}),
+    ...(mentions?.length ? { mentions } : {}),
   });
 
 export const deleteRoomMessage = (id: string) => emitWithAck<object>("room:delete", { id });
 
+/** Marks a shared meeting ended (host or manager); the room's chat gets `room:meeting-ended`. */
+export const endRoomMeeting = (id: string) =>
+  emitWithAck<{ id?: string; roomId?: string; meeting?: RoomMeetingState }>("room:meet-end", { id });
+
+/** Shares a Google Meet link in the room, now or scheduled; everyone else gets `room:meeting`. */
+export const startRoomMeeting = (
+  roomId: string,
+  link: string,
+  clientId: string,
+  schedule?: { at: string; title?: string }
+) =>
+  emitWithAck<{ message?: RoomChatMessage }>("room:meet", {
+    roomId,
+    link,
+    clientId,
+    ...(schedule ? { schedule } : {}),
+  });
+
 export const sendRoomTyping = (roomId: string, typing: boolean) => chatSocket().emit("room:typing", { roomId, typing });
+
+/** I've seen the room up to now; the room's chat gets `room:read`. */
+export const markRoomRead = (roomId: string) => emitWithAck<object>("room:read", { roomId });

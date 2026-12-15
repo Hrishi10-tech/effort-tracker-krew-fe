@@ -13,13 +13,15 @@ import {
   FiPlayCircle,
   FiMessageSquare,
   FiAtSign,
+  FiVideo,
+  FiCalendar,
   FiAward,
   FiStar,
 } from "react-icons/fi";
 import { AnimatePresence, motion } from "framer-motion";
 import { useNavigate } from "react-router-dom";
 import { useAppSelector } from "../store/configureStore";
-import { OPEN_NOTIFICATIONS, openWhatsNew } from "../shared/utils/appEvents";
+import { NOTIFICATIONS_CHANGED, OPEN_NOTIFICATIONS, openWhatsNew } from "../shared/utils/appEvents";
 import {
   fetchNotifications,
   fetchUnreadCount,
@@ -53,6 +55,11 @@ const typeConfig: Record<string, { icon: React.ReactNode; color: string; bg: str
   task_comment_mention:   { icon: <FiAtSign size={12} />,        color: "#d97706", bg: "#fef3c7" },
 
   workspace_completed:    { icon: <FiAward size={12} />,          color: "#0d9488", bg: "#ccfbf1" },
+
+  room_chat_mention:      { icon: <FiAtSign size={12} />,        color: "#7c3aed", bg: "#f5f3ff" },
+  room_meeting:           { icon: <FiVideo size={12} />,         color: "#7c3aed", bg: "#f5f3ff" },
+  room_meeting_scheduled: { icon: <FiCalendar size={12} />,      color: "#7c3aed", bg: "#f5f3ff" },
+  room_meeting_starting:  { icon: <FiVideo size={12} />,         color: "#dc2626", bg: "#fee2e2" },
 
   release_announcement:   { icon: <FiStar size={12} />,           color: "#ad21db", bg: "#fae8ff" },
 };
@@ -174,6 +181,13 @@ export default function NotificationPanel() {
       return;
     }
 
+    // The room's chat; the room page finds the workspace from the room.
+    if (n.type === "room_chat_mention" || n.type.startsWith("room_meeting")) {
+      navigate(`/${rolePath}/room?room=${encodeURIComponent(n.reference_id)}&chat=1`);
+      setOpen(false);
+      return;
+    }
+
     if (WORKSPACE_TYPES.has(n.type)) {
       navigate(`/${rolePath}/workspace?ws=${encodeURIComponent(n.reference_id)}`);
       setOpen(false);
@@ -225,6 +239,16 @@ export default function NotificationPanel() {
   }, [open, loadCount, loadNotifications]);
 
  
+  // A mention arrived over the chat socket: recount, and refresh the open list.
+  useEffect(() => {
+    const onChanged = () => {
+      void loadCount();
+      if (open) void loadNotifications(1);
+    };
+    window.addEventListener(NOTIFICATIONS_CHANGED, onChanged);
+    return () => window.removeEventListener(NOTIFICATIONS_CHANGED, onChanged);
+  }, [open, loadCount, loadNotifications]);
+
   useEffect(() => {
     const onAsk = () => setOpen(true);
     window.addEventListener(OPEN_NOTIFICATIONS, onAsk);

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import dayjs from "dayjs";
 import { AnimatePresence, motion } from "framer-motion";
 import { FiMessageCircle, FiX } from "react-icons/fi";
 
@@ -19,16 +20,21 @@ import {
   type ChatContact,
   type ChatDeleted,
   type ChatMessage,
+  type RoomMeetingNotice,
+  type RoomNotice,
 } from "../../core/actions/chatAction";
 import ChatContactList from "./ChatContactList";
 import ChatConversation, { type LocalMessage, type Thread } from "./ChatConversation";
 import ChatToasts, { type ChatToast } from "./ChatToasts";
-import { ROLE_NAMES, initialsOf } from "./chatUtils";
+import { ROLE_NAMES, initialsOf, meetLinkOf, openMeetWindow } from "./chatUtils";
+import { notificationsChanged } from "../../shared/utils/appEvents";
 
 // How long "typing…" lasts if the "stopped" event never comes.
 const TYPING_TTL_MS = 6000;
 const SEARCH_DEBOUNCE_MS = 300;
 const TOAST_MS = 7000;
+// A meeting popup stays longer: there's time to join.
+const MEETING_TOAST_MS = 30000;
 const MAX_TOASTS = 3;
 
 const canNotify = () => typeof window !== "undefined" && "Notification" in window;
@@ -71,12 +77,12 @@ export default function ChatPanel() {
 
   // One popup per person: a newer message replaces their older popup.
   const pushToast = useCallback(
-    (contactId: string, name: string, body: string) => {
+    (contactId: string, name: string, body: string, room?: ChatToast["room"]) => {
       const id = `${contactId}-${Date.now()}`;
       setToasts((t) =>
-        [...t.filter((x) => x.contactId !== contactId), { id, contactId, name, body }].slice(-MAX_TOASTS)
+        [...t.filter((x) => x.contactId !== contactId), { id, contactId, name, body, room }].slice(-MAX_TOASTS)
       );
-      setTimeout(() => dismissToast(id), TOAST_MS);
+      setTimeout(() => dismissToast(id), room?.meetLink || room?.scheduled ? MEETING_TOAST_MS : TOAST_MS);
     },
     [dismissToast]
   );
@@ -259,7 +265,85 @@ export default function ChatPanel() {
     socket.on("chat:read", onRead);
     socket.on("chat:read-self", onReadSelf);
     socket.on("chat:typing", onTyping);
+    // A new message in one of my workspace rooms while I'm not in its chat;
+    // `mentioned` when it @-mentions me (the bell has those too). Nothing while
+    // that room's page is open and in front: its chat shows the message.
+    const onRoomNotice = (m: RoomNotice, mentioned: boolean) => {
+      if (mentioned) notificationsChanged();
+      const params = new URLSearchParams(window.location.search);
+      const onRoomPage = window.location.pathname.endsWith("/room") && params.get("room") === m.roomId;
+      if (onRoomPage && document.visibilityState === "visible") return;
+      const name = m.fromName || "Someone";
+      const room = { roomId: m.roomId, roomName: m.roomName, workspaceName: m.workspaceName, mentioned };
+      pushToast(`room:${m.roomId}`, name, m.body, room);
+      if (document.visibilityState !== "visible" && canNotify() && Notification.permission === "granted") {
+        const where = [m.workspaceName, m.roomName].filter(Boolean).join(" · ");
+        const note = new Notification(mentioned ? `${name} mentioned you in ${where}` : `${name} in ${where}`, {
+          body: m.body,
+          tag: `room-${m.roomId}`,
+        });
+        // Just back to the app; it doesn't go to the room.
+        note.onclick = () => {
+          window.focus();
+          note.close();
+        };
+      }
+    };
+    const onRoomMessage = (m: RoomNotice) => onRoomNotice(m, false);
+    const onRoomMention = (m: RoomNotice) => onRoomNotice(m, true);
+
+    // A Google Meet in one of my rooms, wherever I am (the bell has it too).
+    // Started, or a scheduled one starting: a popup with Join. Scheduled for
+    // later: a heads-up with when. The notice's body is the link.
+    const onRoomMeeting = (m: RoomMeetingNotice) => {
+      notificationsChanged();
+      const meetLink = meetLinkOf(m.body);
+      if (!meetLink) return;
+      const name = m.fromName || "Someone";
+      const where = [m.workspaceName, m.roomName].filter(Boolean).join(" · ");
+      const what = m.title || "Google Meet";
+      const when = m.scheduledFor ? dayjs(m.scheduledFor).format("ddd D MMM, h:mm A") : "";
+      const scheduled = m.phase === "scheduled";
+      const heading =
+        m.phase === "scheduled"
+          ? "Scheduled a meeting in"
+          : m.phase === "starting"
+            ? "Meeting starting now in"
+            : "Started a meeting in";
+      const room = {
+        roomId: m.roomId,
+        roomName: m.roomName,
+        workspaceName: m.workspaceName,
+        mentioned: false,
+        heading,
+        ...(scheduled ? { scheduled: true } : { meetLink }),
+      };
+      const body = scheduled ? `${what} · ${when}` : m.title ? m.title : meetLink.replace("https://", "");
+      pushToast(`meet:${m.roomId}`, name, body, room);
+      if (document.visibilityState !== "visible" && canNotify() && Notification.permission === "granted") {
+        const note = new Notification(
+          scheduled
+            ? `${name} scheduled a meeting in ${where}`
+            : m.phase === "starting"
+              ? `${what} is starting now in ${where}`
+              : `${name} started a meeting in ${where}`,
+          {
+            body: scheduled ? `${what} · ${when}` : "Click to join the Google Meet",
+            tag: `meet-${m.roomId}`,
+          }
+        );
+        note.onclick = () => {
+          if (scheduled) window.focus();
+          else openMeetWindow(meetLink);
+          note.close();
+        };
+      }
+    };
+
     socket.on("presence", onPresence);
+    socket.on("room:notify", onRoomMessage);
+    socket.on("room:mention", onRoomMention);
+    socket.on("room:meeting", onRoomMeeting);
     if (socket.connected) onConnect();
 
     const timers = typingTimers.current;
@@ -272,6 +356,9 @@ export default function ChatPanel() {
       socket.off("chat:read-self", onReadSelf);
       socket.off("chat:typing", onTyping);
       socket.off("presence", onPresence);
+      socket.off("room:notify", onRoomMessage);
+      socket.off("room:mention", onRoomMention);
+      socket.off("room:meeting", onRoomMeeting);
       Object.values(timers).forEach(clearTimeout);
       closeChatSocket();
     };
@@ -350,6 +437,17 @@ export default function ChatPanel() {
   // The socket handler is set up once; it calls whatever this is now.
   const openByIdRef = useRef(openById);
   openByIdRef.current = openById;
+
+  // A message popup opens the conversation; a meeting popup joins the meeting;
+  // any other room popup only goes away.
+  const openToast = (t: ChatToast) => {
+    if (t.room?.meetLink) {
+      openMeetWindow(t.room.meetLink);
+      return dismissToast(t.id);
+    }
+    if (t.room) return dismissToast(t.id);
+    openById(t.contactId, t.name);
+  };
 
   const loadEarlier = async () => {
     if (!active) return;
@@ -573,7 +671,7 @@ export default function ChatPanel() {
           <ChatToasts
             toasts={toasts}
             offset={open && active ? "both" : active ? "window" : open ? "drawer" : "none"}
-            onOpen={(t) => openById(t.contactId, t.name)}
+            onOpen={openToast}
             onDismiss={dismissToast}
           />
         </>,
