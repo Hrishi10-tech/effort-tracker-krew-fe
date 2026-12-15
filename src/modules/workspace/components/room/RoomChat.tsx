@@ -27,7 +27,7 @@ import {
   initialsOf,
   markMeetingEntered,
   meetLinkOf,
-  watchMeetWindow,
+  trackMeetingCall,
 } from "../../../../presentation/chat/chatUtils";
 import RoomMessageInfo from "./RoomMessageInfo";
 import RoomMeetPanel, { type MeetSchedule } from "./RoomMeetPanel";
@@ -354,7 +354,7 @@ function RoomChatInner({ roomId, roomName, members, me, canManage, online, open,
     const id = res.message.id;
     if (!schedule) {
       markMeetingEntered(id);
-      watchMeetWindow(id, currentMeetWindow(), () => void endRoomMeeting(id));
+      trackMeetingCall(id, currentMeetWindow());
     }
     remember([res.message]);
     putMessage(toLocal(res.message));
@@ -374,13 +374,13 @@ function RoomChatInner({ roomId, roomName, members, me, canManage, online, open,
     return null;
   };
 
-  // The host going into their own meeting: from now their card offers only
-  // End, and closing that window ends it.
+  // Someone going into the meeting's call: counted as in it while its window
+  // is open; when everyone has closed theirs, it's marked ended. The host's
+  // card then offers only End.
   const meetingOpened = (message: LocalMessage, win: Window | null) => {
-    if (message.from !== me || !message.meeting || message.meeting.endedAt) return;
-    const id = message.id;
-    markMeetingEntered(id);
-    watchMeetWindow(id, win, () => void endRoomMeeting(id));
+    if (!message.meeting || message.meeting.endedAt) return;
+    if (message.from === me) markMeetingEntered(message.id);
+    trackMeetingCall(message.id, win);
   };
 
   const loadEarlier = async () => {

@@ -16,6 +16,8 @@ export type ChatToast = {
     mentioned: boolean;
     // A Google Meet started (or starting) in the room: the popup joins it.
     meetLink?: string;
+    // That meeting's id: joining from the popup counts as being in its call.
+    meetingId?: string;
     // One scheduled for later: a heads-up with a calendar badge, no Join.
     scheduled?: boolean;
     // A scheduled one called off: a heads-up with a crossed-out camera.

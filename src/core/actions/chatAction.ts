@@ -253,5 +253,16 @@ export const startRoomMeeting = (
 
 export const sendRoomTyping = (roomId: string, typing: boolean) => chatSocket().emit("room:typing", { roomId, typing });
 
+/**
+ * I'm in a meeting's Google Meet call (its window is open in this tab), or
+ * I've left it. When everyone from the app has left, the server marks the
+ * meeting ended and the room gets `room:meeting-ended`.
+ */
+export const joinedMeetingCall = (id: string) => emitWithAck<object>("room:meet-in", { id });
+export const leftMeetingCall = (id: string) => chatSocket().emit("room:meet-out", { id });
+
+/** The live socket's id, once connected: a new one means the server forgot us. */
+export const chatSocketId = () => (socket?.connected ? socket.id : undefined);
+
 /** I've seen the room up to now; the room's chat gets `room:read`. */
 export const markRoomRead = (roomId: string) => emitWithAck<object>("room:read", { roomId });

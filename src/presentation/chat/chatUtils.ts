@@ -1,5 +1,7 @@
 import dayjs from "dayjs";
 
+import { chatSocketId, joinedMeetingCall, leftMeetingCall } from "../../core/actions/chatAction";
+
 export const initialsOf = (name: string | null | undefined) =>
   (name ?? "")
     .split(" ")
@@ -148,22 +150,43 @@ export const currentMeetWindow = () => (meetWindow && !meetWindow.closed ? meetW
 
 // How often to check whether a watched Meet window has been closed.
 const MEET_WATCH_MS = 2000;
-const watching = new Set<string>();
+// The meeting whose call the Meet window shows now, and its watch.
+let inCall: { id: string; win: Window; timer: ReturnType<typeof setInterval>; socketId?: string } | null = null;
+
+const leaveCall = () => {
+  if (!inCall) return;
+  clearInterval(inCall.timer);
+  leftMeetingCall(inCall.id);
+  inCall = null;
+};
 
 /**
- * Calls onClosed once the Meet window is closed: how the host's leaving ends
- * a shared meeting. Module-level, so it carries on across pages of the app.
- * One watch per key; a closed or missing window calls nothing.
+ * A meeting's call opened in the Meet window (by anyone: host or guest).
+ * The server counts who's in; once everyone from the app has closed their
+ * window the meeting is marked ended and its card stops offering Join. The
+ * window is reused, so a new meeting in it leaves the previous one. A blocked
+ * popup (a tab instead) can't be watched and isn't counted.
  */
-export const watchMeetWindow = (key: string, win: Window | null, onClosed: () => void) => {
-  if (!win || win.closed || watching.has(key)) return;
-  watching.add(key);
-  const timer = setInterval(() => {
-    if (!win.closed) return;
-    clearInterval(timer);
-    watching.delete(key);
-    onClosed();
-  }, MEET_WATCH_MS);
+export const trackMeetingCall = (id: string, win: Window | null) => {
+  if (!win || win.closed) return;
+  if (inCall?.id === id && inCall.win === win) return;
+  leaveCall();
+  const call: NonNullable<typeof inCall> = {
+    id,
+    win,
+    timer: setInterval(() => {
+      if (win.closed) return leaveCall();
+      // Reconnected under a new socket: say so again, or the server ends it.
+      const sid = chatSocketId();
+      if (sid && sid !== call.socketId) {
+        call.socketId = sid;
+        void joinedMeetingCall(id);
+      }
+    }, MEET_WATCH_MS),
+  };
+  call.socketId = chatSocketId();
+  inCall = call;
+  void joinedMeetingCall(id);
 };
 
 /** "10:42" today, "Mon" this week, "12 Dec" before that. */

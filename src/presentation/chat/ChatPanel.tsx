@@ -27,7 +27,7 @@ import {
 import ChatContactList from "./ChatContactList";
 import ChatConversation, { type LocalMessage, type Thread } from "./ChatConversation";
 import ChatToasts, { type ChatToast } from "./ChatToasts";
-import { ROLE_NAMES, initialsOf, meetLinkOf, openMeetWindow } from "./chatUtils";
+import { ROLE_NAMES, initialsOf, meetLinkOf, openMeetWindow, trackMeetingCall } from "./chatUtils";
 import { notificationsChanged } from "../../shared/utils/appEvents";
 import { alertMessage, armMessageAlerts, awayFromSite } from "../../shared/utils/messageAlerts";
 import { bumpRoomUnread, clearRoomUnread, loadRoomUnread, resetRoomUnread } from "../../core/roomUnread";
@@ -320,7 +320,7 @@ export default function ChatPanel() {
         workspaceName: m.workspaceName,
         mentioned: false,
         heading,
-        ...(scheduled ? { scheduled: true } : { meetLink }),
+        ...(scheduled ? { scheduled: true } : { meetLink, meetingId: m.messageId }),
       };
       const body = scheduled ? `${what} · ${when}` : m.title ? m.title : meetLink.replace("https://", "");
       pushToast(`meet:${m.roomId}`, name, body, room);
@@ -332,7 +332,7 @@ export default function ChatPanel() {
             : `${name} started a meeting in ${where}`,
         body: scheduled ? `${what} · ${when}` : "Click to join the Google Meet",
         tag: `meet-${m.roomId}`,
-        onClick: scheduled ? undefined : () => openMeetWindow(meetLink),
+        onClick: scheduled ? undefined : () => trackMeetingCall(m.messageId, openMeetWindow(meetLink)),
       });
     };
 
@@ -462,7 +462,8 @@ export default function ChatPanel() {
   // any other room popup only goes away.
   const openToast = (t: ChatToast) => {
     if (t.room?.meetLink) {
-      openMeetWindow(t.room.meetLink);
+      const win = openMeetWindow(t.room.meetLink);
+      if (t.room.meetingId) trackMeetingCall(t.room.meetingId, win);
       return dismissToast(t.id);
     }
     if (t.room) return dismissToast(t.id);
