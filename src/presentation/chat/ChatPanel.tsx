@@ -29,6 +29,8 @@ import ChatConversation, { type LocalMessage, type Thread } from "./ChatConversa
 import ChatToasts, { type ChatToast } from "./ChatToasts";
 import { ROLE_NAMES, initialsOf, meetLinkOf, openMeetWindow } from "./chatUtils";
 import { notificationsChanged } from "../../shared/utils/appEvents";
+import { alertMessage, armMessageAlerts, awayFromSite } from "../../shared/utils/messageAlerts";
+import { bumpRoomUnread, clearRoomUnread, loadRoomUnread, resetRoomUnread } from "../../core/roomUnread";
 
 // How long "typing…" lasts if the "stopped" event never comes.
 const TYPING_TTL_MS = 6000;
@@ -37,8 +39,6 @@ const TOAST_MS = 7000;
 // A meeting popup stays longer: there's time to join.
 const MEETING_TOAST_MS = 30000;
 const MAX_TOASTS = 3;
-
-const canNotify = () => typeof window !== "undefined" && "Notification" in window;
 
 type ContactPages = { items: ChatContact[]; page: number; hasMore: boolean; loading: boolean; loadingMore: boolean };
 
@@ -152,6 +152,8 @@ export default function ChatPanel() {
 
     const onConnect = () => {
       setConnected(true);
+      // Room badges from the server, so messages from while I was away count.
+      void loadRoomUnread();
       fetchOnline().then((res) => res.ok && setOnline(new Map((res.people ?? []).map((p) => [p.id, p.name]))));
     };
     const onDisconnect = () => setConnected(false);
@@ -168,15 +170,13 @@ export default function ChatPanel() {
         setUnread((n) => n + 1);
         const name = m.fromName || "Someone";
         pushToast(otherId, name, m.body);
-        // Away from the site: the system's own notification.
-        if (document.visibilityState !== "visible" && canNotify() && Notification.permission === "granted") {
-          const note = new Notification(`Message from ${name}`, { body: m.body, tag: `chat-${otherId}` });
-          note.onclick = () => {
-            window.focus();
-            openByIdRef.current(otherId, name);
-            note.close();
-          };
-        }
+        // A chime; away from the site, the system's own notification too.
+        alertMessage({
+          title: `Message from ${name}`,
+          body: m.body,
+          tag: `chat-${otherId}`,
+          onClick: () => openByIdRef.current(otherId, name),
+        });
       }
       if (!mine) setTyping((t) => ({ ...t, [otherId]: false }));
 
@@ -273,22 +273,19 @@ export default function ChatPanel() {
       if (mentioned) notificationsChanged();
       const params = new URLSearchParams(window.location.search);
       const onRoomPage = window.location.pathname.endsWith("/room") && params.get("room") === m.roomId;
-      if (onRoomPage && document.visibilityState === "visible") return;
+      // On the room's own page its chat counts the message itself.
+      if (!onRoomPage) bumpRoomUnread(m.roomId, m.workspaceId);
+      if (onRoomPage && !awayFromSite()) return;
       const name = m.fromName || "Someone";
       const room = { roomId: m.roomId, roomName: m.roomName, workspaceName: m.workspaceName, mentioned };
       pushToast(`room:${m.roomId}`, name, m.body, room);
-      if (document.visibilityState !== "visible" && canNotify() && Notification.permission === "granted") {
-        const where = [m.workspaceName, m.roomName].filter(Boolean).join(" · ");
-        const note = new Notification(mentioned ? `${name} mentioned you in ${where}` : `${name} in ${where}`, {
-          body: m.body,
-          tag: `room-${m.roomId}`,
-        });
-        // Just back to the app; it doesn't go to the room.
-        note.onclick = () => {
-          window.focus();
-          note.close();
-        };
-      }
+      const where = [m.workspaceName, m.roomName].filter(Boolean).join(" · ");
+      // Clicking it just comes back to the app; it doesn't go to the room.
+      alertMessage({
+        title: mentioned ? `${name} mentioned you in ${where}` : `${name} in ${where}`,
+        body: m.body,
+        tag: `room-${m.roomId}`,
+      });
     };
     const onRoomMessage = (m: RoomNotice) => onRoomNotice(m, false);
     const onRoomMention = (m: RoomNotice) => onRoomNotice(m, true);
@@ -298,6 +295,12 @@ export default function ChatPanel() {
     // later: a heads-up with when. The notice's body is the link.
     const onRoomMeeting = (m: RoomMeetingNotice) => {
       notificationsChanged();
+      // A started or scheduled meeting is a new message in the room; a
+      // scheduled one starting is not. On the room's page its chat counts it.
+      const onRoomPage =
+        window.location.pathname.endsWith("/room") &&
+        new URLSearchParams(window.location.search).get("room") === m.roomId;
+      if (m.phase !== "starting" && !onRoomPage) bumpRoomUnread(m.roomId, m.workspaceId);
       const meetLink = meetLinkOf(m.body);
       if (!meetLink) return;
       const name = m.fromName || "Someone";
@@ -321,24 +324,16 @@ export default function ChatPanel() {
       };
       const body = scheduled ? `${what} · ${when}` : m.title ? m.title : meetLink.replace("https://", "");
       pushToast(`meet:${m.roomId}`, name, body, room);
-      if (document.visibilityState !== "visible" && canNotify() && Notification.permission === "granted") {
-        const note = new Notification(
-          scheduled
-            ? `${name} scheduled a meeting in ${where}`
-            : m.phase === "starting"
-              ? `${what} is starting now in ${where}`
-              : `${name} started a meeting in ${where}`,
-          {
-            body: scheduled ? `${what} · ${when}` : "Click to join the Google Meet",
-            tag: `meet-${m.roomId}`,
-          }
-        );
-        note.onclick = () => {
-          if (scheduled) window.focus();
-          else openMeetWindow(meetLink);
-          note.close();
-        };
-      }
+      alertMessage({
+        title: scheduled
+          ? `${name} scheduled a meeting in ${where}`
+          : m.phase === "starting"
+            ? `${what} is starting now in ${where}`
+            : `${name} started a meeting in ${where}`,
+        body: scheduled ? `${what} · ${when}` : "Click to join the Google Meet",
+        tag: `meet-${m.roomId}`,
+        onClick: scheduled ? undefined : () => openMeetWindow(meetLink),
+      });
     };
 
     // A scheduled meeting in one of my rooms was cancelled, wherever I am: a
@@ -363,6 +358,9 @@ export default function ChatPanel() {
     socket.on("room:mention", onRoomMention);
     socket.on("room:meeting", onRoomMeeting);
     socket.on("room:meeting-ended", onRoomMeetingEnded);
+    // I read a room in another tab.
+    const onRoomReadSelf = ({ roomId }: { roomId: string }) => clearRoomUnread(roomId);
+    socket.on("room:read-self", onRoomReadSelf);
     if (socket.connected) onConnect();
 
     const timers = typingTimers.current;
@@ -379,16 +377,18 @@ export default function ChatPanel() {
       socket.off("room:mention", onRoomMention);
       socket.off("room:meeting", onRoomMeeting);
       socket.off("room:meeting-ended", onRoomMeetingEnded);
+      socket.off("room:read-self", onRoomReadSelf);
+      resetRoomUnread();
       Object.values(timers).forEach(clearTimeout);
       closeChatSocket();
     };
   }, [me, putMessage, refreshUnread, pushToast]);
 
-  // Asked once, when the person first opens Messages: a click, which browsers
-  // require before they will show the prompt.
+  // Once logged in, the first click or key press wakes the chime and asks
+  // (once) to show system notifications; browsers need a click for both.
   useEffect(() => {
-    if (open && canNotify() && Notification.permission === "default") void Notification.requestPermission();
-  }, [open]);
+    if (me) armMessageAlerts();
+  }, [me]);
 
   // Escape closes the conversation window first, then the drawer.
   useEffect(() => {

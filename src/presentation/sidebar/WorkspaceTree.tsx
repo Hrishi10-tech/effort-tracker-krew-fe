@@ -7,6 +7,7 @@ import { WS_STATUS } from "./sidebarConfig";
 import { ActiveGlow, Collapse } from "./sidebarMotion";
 import type { SidebarWorkspaces } from "./useSidebarWorkspaces";
 import type { SidebarViewProps, WorkspaceGate } from "./types";
+import { unreadLabel, useRoomUnread, useWorkspaceUnread } from "../../core/roomUnread";
 
 type GateUser = Parameters<typeof workspaceGate>[1];
 
@@ -19,6 +20,22 @@ interface WorkspaceTreeProps extends Omit<SidebarViewProps, "isCollapsed"> {
   roomPath: (wsId: string, roomId: string) => string;
   notify: (message: string) => void;
 }
+
+/** Unseen room-chat messages: a workspace's total, or one room's. Nothing at zero. */
+const UnreadCount = ({ n, label }: { n: number; label: string }) =>
+  n > 0 ? (
+    <span className="sb-tree__unread" title={`${n} unread message${n === 1 ? "" : "s"} in ${label}`}>
+      {unreadLabel(n)}
+    </span>
+  ) : null;
+
+const WorkspaceUnread = ({ id, name }: { id: string; name: string }) => (
+  <UnreadCount n={useWorkspaceUnread(id)} label={name} />
+);
+
+const RoomUnread = ({ id, name }: { id: string; name: string }) => (
+  <UnreadCount n={useRoomUnread(id)} label={name} />
+);
 
 const WorkspaceTree = ({
   visible,
@@ -105,6 +122,8 @@ const WorkspaceTree = ({
                 </span>
               )}
 
+              <WorkspaceUnread id={ws.id} name={ws.name} />
+
               <span className={`sb-tree__pill sb-tree__pill--${ws.status}`}>
                 {WS_STATUS[ws.status] ?? ws.status}
               </span>
@@ -168,7 +187,8 @@ const WorkspaceTree = ({
                             >
                               {here === to && <ActiveGlow layoutId={pillId} />}
                               <span className="sb-tree__dot" />
-                              {room.name}
+                              <span className="sb-tree__room-name">{room.name}</span>
+                              <RoomUnread id={room.id} name={room.name} />
                             </Link>
                           );
                         })}

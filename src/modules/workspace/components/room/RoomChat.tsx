@@ -26,11 +26,14 @@ import {
   currentMeetWindow,
   initialsOf,
   markMeetingEntered,
+  meetLinkOf,
   watchMeetWindow,
 } from "../../../../presentation/chat/chatUtils";
 import RoomMessageInfo from "./RoomMessageInfo";
 import RoomMeetPanel, { type MeetSchedule } from "./RoomMeetPanel";
 import type { RoomMember } from "../../../user/types";
+import { clearRoomUnread } from "../../../../core/roomUnread";
+import { alertMessage, awayFromSite } from "../../../../shared/utils/messageAlerts";
 
 type Props = {
   roomId: string;
@@ -115,6 +118,8 @@ function RoomChatInner({ roomId, roomName, members, me, canManage, online, open,
   openRef.current = open;
   const onUnseenRef = useRef(onUnseen);
   onUnseenRef.current = onUnseen;
+  const roomNameRef = useRef(roomName);
+  roomNameRef.current = roomName;
   const [thread, setThread] = useState<Thread>(EMPTY);
   // Who is typing, id to name.
   const [typing, setTyping] = useState<Record<string, string>>({});
@@ -224,6 +229,16 @@ function RoomChatInner({ roomId, roomName, members, me, canManage, online, open,
       if (m.from !== me) {
         setTyping((t) => without(t, m.from));
         if (!openRef.current) onUnseenRef.current();
+        // This tab gets no room:notify while it's in the room's channel, so
+        // the chime and system notification come from here. A meeting is
+        // announced everywhere already (room:meeting).
+        if ((!openRef.current || awayFromSite()) && !meetLinkOf(m.body)) {
+          alertMessage({
+            title: `${m.fromName || "Someone"} in ${roomNameRef.current}`,
+            body: m.body,
+            tag: `room-${roomId}`,
+          });
+        }
       }
     };
 
@@ -297,7 +312,9 @@ function RoomChatInner({ roomId, roomName, members, me, canManage, online, open,
     const mark = () => {
       clearTimeout(timer);
       if (document.visibilityState !== "visible") return;
-      timer = setTimeout(() => void markRoomRead(roomId), READ_DELAY_MS);
+      timer = setTimeout(() => {
+        void markRoomRead(roomId).then((res) => res.ok && clearRoomUnread(roomId));
+      }, READ_DELAY_MS);
     };
     mark();
     document.addEventListener("visibilitychange", mark);

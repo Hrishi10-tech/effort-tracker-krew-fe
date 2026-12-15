@@ -23,6 +23,7 @@ import RoomChat from "./room/RoomChat";
 import RoomWorkGraph from "./room/RoomWorkGraph";
 import useOnlineUsers from "../../../presentation/chat/useOnlineUsers";
 import { fetchRoomMessages } from "../../../core/actions/chatAction";
+import { bumpRoomUnread, unreadLabel, useRoomUnread } from "../../../core/roomUnread";
 
 export default function RoomDetail() {
   const navigate = useNavigate();
@@ -49,7 +50,8 @@ export default function RoomDetail() {
   const [fanOpen, setFanOpen] = useState(false);
   // The room chat: closed until the header icon is clicked.
   const [chatOpen, setChatOpen] = useState(false);
-  const [chatUnseen, setChatUnseen] = useState(0);
+  // Unseen messages in this room's chat; kept on the server until it's read.
+  const chatUnseen = useRoomUnread(roomId);
   // Still on screen while its closing animation plays; the members wait for it.
   const [chatShown, setChatShown] = useState(false);
   // The room's work graph, opened from the header.
@@ -88,7 +90,6 @@ export default function RoomDetail() {
     if (params.get("chat") !== "1" || !workspaceId) return;
     setChatShown(true);
     setChatOpen(true);
-    setChatUnseen(0);
     const next = new URLSearchParams(params);
     next.delete("chat");
     setParams(next, { replace: true });
@@ -224,7 +225,6 @@ export default function RoomDetail() {
             if (!chatOpen) setChatShown(true);
             setGraphOpen(false);
             setChatOpen(!chatOpen);
-            setChatUnseen(0);
           }}
         >
           {/* The icon's gradient fill (.room-chat-icon svg). */}
@@ -238,7 +238,7 @@ export default function RoomDetail() {
             </defs>
           </svg>
           <ForumRoundedIcon sx={{ fontSize: 30 }} />
-          {chatUnseen > 0 && <span className="room-chat-icon__badge">{chatUnseen > 99 ? "99+" : chatUnseen}</span>}
+          {chatUnseen > 0 && <span className="room-chat-icon__badge">{unreadLabel(chatUnseen)}</span>}
         </button>
       </div>
 
@@ -401,7 +401,7 @@ export default function RoomDetail() {
           open={chatOpen}
           onClose={() => setChatOpen(false)}
           onClosed={() => setChatShown(false)}
-          onUnseen={() => setChatUnseen((n) => n + 1)}
+          onUnseen={() => bumpRoomUnread(room.id, room.workspace_id ?? workspaceId ?? "")}
         />
       </div>
     </div>

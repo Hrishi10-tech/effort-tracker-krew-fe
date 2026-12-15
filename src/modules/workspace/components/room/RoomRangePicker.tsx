@@ -56,6 +56,24 @@ export default function RoomRangePicker({ value, onApply, onCancel, applyLabel =
     }
   };
 
+  // The strip's arrows: the end being edited moves a day, and the other end
+  // is pushed along if it would cross. Never past today.
+  const nudge = (delta: number) => {
+    if (editing === "from") {
+      const next = from.add(delta, "day");
+      if (next.isAfter(today)) return;
+      setFrom(next);
+      if (next.isAfter(to)) setTo(next);
+      setMonth(next.startOf("month"));
+    } else {
+      const next = to.add(delta, "day");
+      if (next.isAfter(today)) return;
+      setTo(next);
+      if (next.isBefore(from)) setFrom(next);
+      setMonth(next.startOf("month"));
+    }
+  };
+
   const goToMonth = (m: Dayjs) => {
     const next = m.startOf("month");
     if (next.isAfter(thisMonth)) return;
@@ -176,34 +194,62 @@ export default function RoomRangePicker({ value, onApply, onCancel, applyLabel =
           </motion.div>
         ) : (
           <motion.div
-            key={month.format("YYYY-MM")}
-            className="meet-pick__strip"
-            ref={stripRef}
-            initial={reduceMotion ? false : { opacity: 0, x: 16 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={reduceMotion ? undefined : { opacity: 0, x: -16 }}
-            transition={{ duration: 0.18 }}
-            onAnimationStart={() => centre(false)}
+            key="days"
+            className="meet-day-pick__days"
+            initial={reduceMotion ? false : { opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={reduceMotion ? undefined : { opacity: 0 }}
+            transition={{ duration: 0.15 }}
           >
-            {days.map((day) => {
-              const edge = day.isSame(from, "day") || day.isSame(to, "day");
-              const between = day.isAfter(from, "day") && day.isBefore(to, "day");
-              return (
-                <button
-                  key={day.valueOf()}
-                  type="button"
-                  data-day={day.format("YYYY-MM-DD")}
-                  disabled={day.isAfter(today)}
-                  className={`meet-pick__day${edge ? " is-active" : between ? " is-between" : ""}`}
-                  onClick={() => pickDay(day)}
-                  aria-pressed={edge || between}
-                  aria-label={day.format("dddd D MMMM")}
-                >
-                  <small>{day.isSame(today, "day") ? "Today" : day.format("ddd")}</small>
-                  <b>{day.format("D")}</b>
-                </button>
-              );
-            })}
+            <button
+              type="button"
+              className="meet-pick__nav"
+              onClick={() => nudge(-1)}
+              aria-label={editing === "from" ? "Start a day earlier" : "End a day earlier"}
+            >
+              <FiChevronLeft />
+            </button>
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.div
+                key={month.format("YYYY-MM")}
+                className="meet-pick__strip"
+                ref={stripRef}
+                initial={reduceMotion ? false : { opacity: 0, x: 16 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={reduceMotion ? undefined : { opacity: 0, x: -16 }}
+                transition={{ duration: 0.18 }}
+                onAnimationStart={() => centre(false)}
+              >
+                {days.map((day) => {
+                  const edge = day.isSame(from, "day") || day.isSame(to, "day");
+                  const between = day.isAfter(from, "day") && day.isBefore(to, "day");
+                  return (
+                    <button
+                      key={day.valueOf()}
+                      type="button"
+                      data-day={day.format("YYYY-MM-DD")}
+                      disabled={day.isAfter(today)}
+                      className={`meet-pick__day${edge ? " is-active" : between ? " is-between" : ""}`}
+                      onClick={() => pickDay(day)}
+                      aria-pressed={edge || between}
+                      aria-label={day.format("dddd D MMMM")}
+                    >
+                      <small>{day.isSame(today, "day") ? "Today" : day.format("ddd")}</small>
+                      <b>{day.format("D")}</b>
+                    </button>
+                  );
+                })}
+              </motion.div>
+            </AnimatePresence>
+            <button
+              type="button"
+              className="meet-pick__nav"
+              onClick={() => nudge(1)}
+              disabled={!(editing === "from" ? from : to).isBefore(today)}
+              aria-label={editing === "from" ? "Start a day later" : "End a day later"}
+            >
+              <FiChevronRight />
+            </button>
           </motion.div>
         )}
       </AnimatePresence>
