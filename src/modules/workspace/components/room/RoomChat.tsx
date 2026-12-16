@@ -24,7 +24,6 @@ import ChatConversation, {
 } from "../../../../presentation/chat/ChatConversation";
 import {
   currentMeetWindow,
-  initialsOf,
   markMeetingEntered,
   meetLinkOf,
   trackMeetingCall,
@@ -57,8 +56,6 @@ const TYPING_TTL_MS = 6000;
 // Tell the room I've read it this long after the last thing changed.
 const READ_DELAY_MS = 600;
 
-// Online faces beside the title before "+N".
-const ONLINE_FACES = 8;
 
 const EMPTY: Thread = { items: [], hasMore: false, loading: true, loadingEarlier: false };
 
@@ -324,25 +321,6 @@ function RoomChatInner({ roomId, roomName, members, me, canManage, online, open,
     };
   }, [open, joined, thread.loading, newest, roomId]);
 
-  // Each reader's face goes under the last message they've seen. Not mine,
-  // and not on their own message: sending it says they saw it.
-  const seenBy = useMemo(() => {
-    const out: Record<string, { id: string; name: string }[]> = {};
-    const sent = thread.items.filter((m) => !m.status);
-    for (const r of reads.values()) {
-      if (r.userId === me) continue;
-      const at = new Date(r.readAt).getTime();
-      let last: LocalMessage | undefined;
-      for (const m of sent) {
-        if (new Date(m.createdAt).getTime() <= at) last = m;
-        else break;
-      }
-      if (!last || last.from === r.userId) continue;
-      (out[last.id] ??= []).push({ id: r.userId, name: memberNames.get(r.userId) ?? r.name ?? "Someone" });
-    }
-    return out;
-  }, [reads, thread.items, me, memberNames]);
-
   // Posted as its link, shown in the chat as a "Join meeting" card; everyone
   // else in the room is told. The panel closes once it's in.
   const shareMeeting = async (link: string, schedule?: MeetSchedule) => {
@@ -452,8 +430,6 @@ function RoomChatInner({ roomId, roomName, members, me, canManage, online, open,
   };
 
   const onlineMembers = members.filter((m) => online.has(String(m.id)));
-  // Everyone online but me, as faces beside the title.
-  const onlineOthers = onlineMembers.filter((m) => String(m.id) !== me);
   const typingNames = Object.values(typing);
   const typingLabel =
     typingNames.length === 0
@@ -479,23 +455,6 @@ function RoomChatInner({ roomId, roomName, members, me, canManage, online, open,
           <header className="chat-head">
             <span className="chat-head__title">
               <FiMessageSquare /> Room chat
-              {onlineOthers.length > 0 && (
-                <span className="room-chat__online" aria-label="Online now">
-                  {onlineOthers.slice(0, ONLINE_FACES).map((m) => (
-                    <span
-                      key={m.id}
-                      className="chat-avatar chat-avatar--sm"
-                      title={`${m.fullName || "Someone"} · online`}
-                    >
-                      {initialsOf(m.fullName)}
-                      <i className="chat-avatar__dot" />
-                    </span>
-                  ))}
-                  {onlineOthers.length > ONLINE_FACES && (
-                    <span className="room-chat__online-more">+{onlineOthers.length - ONLINE_FACES}</span>
-                  )}
-                </span>
-              )}
             </span>
             <small className="room-chat__count">
               {typingLabel ??
@@ -550,7 +509,6 @@ function RoomChatInner({ roomId, roomName, members, me, canManage, online, open,
                   nameOf={nameOf}
                   canDelete={(m) => m.from === me || canManage}
                   mentionable={mentionable}
-                  seenBy={seenBy}
                   canEndMeeting={(m) => m.from === me || canManage}
                   onEndMeeting={endMeeting}
                   onMeetingOpened={meetingOpened}

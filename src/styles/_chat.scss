@@ -428,37 +428,6 @@
   color: var(--text-faint);
 }
 
-// Group chat: tiny faces of who has read up to here, slightly overlapping.
-.chat-seen-by {
-  display: inline-flex;
-  align-items: center;
-  margin-top: 3px;
-  cursor: default;
-
-  &__face {
-    display: inline-grid;
-    place-items: center;
-    width: 18px;
-    height: 18px;
-    border-radius: 50%;
-    font-size: 8px;
-    font-weight: 700;
-    color: #fff;
-    background: linear-gradient(135deg, #ad21db, #7c3aed);
-    box-shadow: 0 0 0 1.5px var(--bg-card);
-
-    & + & {
-      margin-left: -4px;
-    }
-  }
-  &__more {
-    margin-left: 4px;
-    font-size: 10px;
-    font-weight: 600;
-    color: var(--text-faint);
-  }
-}
-
 .chat-typing {
   display: flex;
   gap: 4px;
@@ -1166,26 +1135,6 @@
       color: #fff;
       background: rgba(255, 255, 255, 0.18);
     }
-  }
-
-  // Who from the room is online: faces beside the title, each with a green dot.
-  &__online {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    margin-left: 10px;
-
-    .chat-avatar {
-      box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.85);
-    }
-    .chat-avatar__dot {
-      box-shadow: 0 0 0 2px #7c3aed;
-    }
-  }
-  &__online-more {
-    font-size: 12px;
-    font-weight: 600;
-    color: #fff;
   }
 
   // A soft violet backdrop with a faint dot pattern.
@@ -2717,4 +2666,16 @@
       border-radius: 4px;
     }
   }
+}
+
+// Direct chat's "Message info" (DirectMessageInfo.tsx): the room panel's look,
+// laid over the whole small conversation window.
+.room-info.dm-info {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  width: auto;
+  border-left: 0;
+  border-radius: inherit;
+  overflow: hidden;
 }

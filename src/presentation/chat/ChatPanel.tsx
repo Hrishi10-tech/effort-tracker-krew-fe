@@ -27,6 +27,7 @@ import {
 import ChatContactList from "./ChatContactList";
 import ChatConversation, { type LocalMessage, type Thread } from "./ChatConversation";
 import ChatToasts, { type ChatToast } from "./ChatToasts";
+import DirectMessageInfo from "./DirectMessageInfo";
 import { ROLE_NAMES, initialsOf, meetLinkOf, openMeetWindow, trackMeetingCall } from "./chatUtils";
 import { notificationsChanged } from "../../shared/utils/appEvents";
 import { alertMessage, armMessageAlerts, awayFromSite } from "../../shared/utils/messageAlerts";
@@ -55,6 +56,11 @@ export default function ChatPanel() {
 
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState<ChatContact | null>(null);
+  // "Message info" open on one of my messages in the conversation window.
+  const [infoId, setInfoId] = useState<string | null>(null);
+  useEffect(() => setInfoId(null), [active?.id]);
+  const infoOpenRef = useRef(false);
+  infoOpenRef.current = !!infoId;
   const [people, setPeople] = useState<ContactPages>(NO_PAGES);
   const [search, setSearch] = useState("");
   const [threads, setThreads] = useState<Record<string, Thread>>({});
@@ -390,11 +396,12 @@ export default function ChatPanel() {
     if (me) armMessageAlerts();
   }, [me]);
 
-  // Escape closes the conversation window first, then the drawer.
+  // Escape closes message info first, then the conversation window, then the drawer.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
-      if (activeRef.current) setActive(null);
+      if (infoOpenRef.current) setInfoId(null);
+      else if (activeRef.current) setActive(null);
       else setOpen(false);
     };
     document.addEventListener("keydown", onKey);
@@ -684,7 +691,19 @@ export default function ChatPanel() {
                   onRetry={retry}
                   onDelete={remove}
                   onTyping={(isTyping) => sendTyping(active.id, isTyping)}
+                  onInfo={(m) => setInfoId(m.id)}
                 />
+
+                <AnimatePresence>
+                  {infoId && threads[active.id]?.items.find((m) => m.id === infoId) && (
+                    <DirectMessageInfo
+                      key={infoId}
+                      message={threads[active.id]!.items.find((m) => m.id === infoId)!}
+                      otherName={active.name}
+                      onClose={() => setInfoId(null)}
+                    />
+                  )}
+                </AnimatePresence>
               </motion.section>
             )}
           </AnimatePresence>

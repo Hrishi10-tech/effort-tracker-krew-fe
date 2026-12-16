@@ -52,8 +52,6 @@ type Props = {
   autoFocus?: boolean;
   // Who can be @-mentioned; none means no @ picker.
   mentionable?: Mentionable[];
-  // Group chat: who has seen up to each message, by message id.
-  seenBy?: Record<string, { id: string; name: string }[]>;
   // Adds "Info" to a message's menu.
   onInfo?: (message: LocalMessage) => void;
   // A shared meeting's card: who may end it, ending it, and its window opening.
@@ -75,8 +73,6 @@ const MENU_HEIGHT_PX = 190;
 const LOAD_EARLIER_PX = 60;
 // Suggestions shown while typing after @.
 const MENTION_OPTIONS = 6;
-// Faces under a message before "+N".
-const SEEN_FACES = 5;
 // An @ at the start or after a space, then the name typed so far, up to the cursor.
 const MENTION_AT = /(^|\s)@([^\s@]{0,30})$/;
 
@@ -218,7 +214,6 @@ export default function ChatConversation({
   typingLabel,
   autoFocus = true,
   mentionable,
-  seenBy,
   onInfo,
   canEndMeeting,
   onEndMeeting,
@@ -630,7 +625,8 @@ export default function ChatConversation({
                                   <FiCopy /> Copy
                                 </button>
                               )}
-                              {sent && onInfo && (
+                              {/* Info (who saw it) is for the sender only: their messages and meetings. */}
+                              {sent && onInfo && mine && (
                                 <button
                                   type="button"
                                   role="menuitem"
@@ -672,22 +668,6 @@ export default function ChatConversation({
                       </button>
                     )}
                     {m.id === lastSeenId && <span className="chat-seen">Seen</span>}
-                    {seenBy?.[m.id]?.length ? (
-                      <span
-                        className="chat-seen-by"
-                        title={`Seen by ${seenBy[m.id].map((p) => p.name).join(", ")}`}
-                        aria-label={`Seen by ${seenBy[m.id].map((p) => p.name).join(", ")}`}
-                      >
-                        {seenBy[m.id].slice(0, SEEN_FACES).map((p) => (
-                          <span key={p.id} className="chat-seen-by__face">
-                            {initialsOf(p.name)}
-                          </span>
-                        ))}
-                        {seenBy[m.id].length > SEEN_FACES && (
-                          <span className="chat-seen-by__more">+{seenBy[m.id].length - SEEN_FACES}</span>
-                        )}
-                      </span>
-                    ) : null}
                   </div>
                 </Fragment>
               );
