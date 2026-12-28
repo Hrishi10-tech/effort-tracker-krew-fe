@@ -404,7 +404,7 @@
   // An active workspace, as in the full tree.
   &--live,
   &--live:hover {
-    color: #16a34a;
+    color: var(--sb-accent);
   }
 }
 

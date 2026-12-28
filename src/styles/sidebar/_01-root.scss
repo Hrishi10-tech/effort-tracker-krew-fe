@@ -342,11 +342,11 @@
   color: var(--sb-accent);
 }
 
-// An active workspace: its icon turns green instead of carrying an "Active" pill.
+// An active workspace: its icon turns violet instead of carrying an "Active" pill.
 .sb-tree__icon--live,
 .sb-tree__row:hover .sb-tree__icon--live,
 .sb-tree__row--open .sb-tree__icon--live {
-  color: #16a34a;
+  color: var(--sb-accent);
 }
 
 .sb-tree__name {
