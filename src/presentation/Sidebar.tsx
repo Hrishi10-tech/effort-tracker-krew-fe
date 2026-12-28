@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useLocation } from "react-router-dom";
-import { FiChevronRight } from "react-icons/fi";
+import { FiChevronRight, FiLayers } from "react-icons/fi";
 import { AnimatePresence, motion } from "framer-motion";
 import { useAppSelector } from "../store/configureStore";
 import { visibleWorkspaces } from "../modules/workspace/data/workspaceHelpers";
@@ -9,7 +9,7 @@ import { dashboardPathFor } from "../shared/utils/roles";
 import { ROLE_LABELS, getSections } from "./sidebar/sidebarConfig";
 import { useSidebarWorkspaces } from "./sidebar/useSidebarWorkspaces";
 import NavSections from "./sidebar/NavSections";
-import WorkspaceTree from "./sidebar/WorkspaceTree";
+import WorkspaceTree, { WorkspaceRail } from "./sidebar/WorkspaceTree";
 import { SidebarBrand, SidebarUserCard } from "./sidebar/SidebarChrome";
 import type { SidebarProps, ToggleMap } from "./sidebar/types";
 
@@ -77,9 +77,31 @@ const Sidebar: React.FC<SidebarProps> = ({
 
           {treeInSidebar && !isCollapsed && (
             <>
-              <div className="sb-heading">Workspaces</div>
+              <div className="sb-heading sb-heading--root">
+                <FiLayers size={13} />
+                Workspaces
+              </div>
               <WorkspaceTree
                 pillId={pillId}
+                onClose={onClose}
+                visible={visible}
+                user={user ?? undefined}
+                state={workspaceState}
+                here={`${pathname}${search}`}
+                workspacePath={workspacePath}
+                roomPath={roomPath}
+                notify={notify}
+              />
+            </>
+          )}
+
+          {treeInSidebar && isCollapsed && visible.length > 0 && (
+            <>
+              <div
+                className="mx-auto my-3 h-px w-6"
+                style={{ backgroundColor: "var(--border-light)" }}
+              />
+              <WorkspaceRail
                 onClose={onClose}
                 visible={visible}
                 user={user ?? undefined}

@@ -1,6 +1,6 @@
 import type { MouseEvent } from "react";
 import { Link } from "react-router-dom";
-import { FiChevronDown, FiChevronRight, FiHome, FiLock, FiUsers } from "react-icons/fi";
+import { FiBox, FiChevronDown, FiChevronRight, FiHome, FiLayers, FiLock, FiUsers } from "react-icons/fi";
 import { workspaceGate } from "../../modules/workspace/data/workspaceHelpers";
 import type { Workspace } from "../../modules/user/types";
 import { WS_STATUS } from "./sidebarConfig";
@@ -76,19 +76,9 @@ const WorkspaceTree = ({
               className={`sb-tree__row${open ? " sb-tree__row--open" : ""}`}
               onClick={toggle}
             >
-              <button
-                type="button"
-                className="sb-tree__caret"
-                title={open ? "Collapse" : "Expand"}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  toggle();
-                }}
-              >
-                {open ? <FiChevronDown size={12} /> : <FiChevronRight size={12} />}
-              </button>
-
-              <span className="sb-tree__badge">{(ws.name[0] ?? "W").toUpperCase()}</span>
+              <span className="sb-tree__icon">
+                <FiBox size={14} />
+              </span>
 
               {gate.open ? (
                 <Link
@@ -127,6 +117,18 @@ const WorkspaceTree = ({
               <span className={`sb-tree__pill sb-tree__pill--${ws.status}`}>
                 {WS_STATUS[ws.status] ?? ws.status}
               </span>
+
+              <button
+                type="button"
+                className={`sb-tree__caret${open ? " sb-tree__caret--open" : ""}`}
+                title={open ? "Collapse" : "Expand"}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  toggle();
+                }}
+              >
+                <FiChevronRight size={12} />
+              </button>
             </div>
 
             <Collapse open={open}>
@@ -208,6 +210,103 @@ const WorkspaceTree = ({
       })}
 
       {visible.length === 0 && <p className="sb-tree__none">No workspaces yet</p>}
+    </div>
+  );
+};
+
+const WorkspaceDot = ({ id }: { id: string }) =>
+  useWorkspaceUnread(id) > 0 ? <span className="sb-rail__dot" /> : null;
+
+const RoomNode = ({ id, to, name, here, onClick }: {
+  id: string;
+  to: string;
+  name: string;
+  here: boolean;
+  onClick: (e: MouseEvent) => void;
+}) => (
+  <Link
+    to={to}
+    onClick={onClick}
+    title={name}
+    className={`sb-rail__room${here ? " sb-rail__room--here" : ""}${
+      useRoomUnread(id) > 0 ? " sb-rail__room--unread" : ""
+    }`}
+  />
+);
+
+/**
+ * The collapsed sidebar's stand-in for the tree: a "Workspaces" root with one
+ * branch per workspace, each going straight to its overview. The workspace you
+ * are in hangs its rooms below it as nodes on a line.
+ */
+export const WorkspaceRail = ({
+  visible,
+  user,
+  state,
+  here,
+  workspacePath,
+  roomPath,
+  notify,
+  onClose,
+}: Omit<WorkspaceTreeProps, "pillId">) => {
+  const activeId = new URLSearchParams(here.split("?")[1] ?? "").get("ws");
+
+  return (
+    <div className="sb-rail">
+      <span className="sb-rail__root" title="Workspaces">
+        <FiLayers size={15} />
+      </span>
+
+      <div className="sb-rail__kids">
+        {visible.map((w) => {
+          const gate = workspaceGate(w, user);
+          const inside = activeId === w.id;
+          const shut = state.trees[w.id]?.locked === true || w.locked === true;
+          const rooms = inside && gate.open && !shut ? state.trees[w.id]?.rooms ?? [] : [];
+          const guarded = (e: MouseEvent) => {
+            if (!gate.open) {
+              e.preventDefault();
+              notify(gate.reason);
+              return;
+            }
+            onClose();
+          };
+
+          return (
+            <div key={w.id} className="sb-rail__kid">
+              <Link
+                to={workspacePath(w.id)}
+                onClick={guarded}
+                title={gate.open ? w.name : `${w.name} — ${gate.reason}`}
+                className={`sb-rail__ws${inside ? " sb-rail__ws--here" : ""}${
+                  gate.open ? "" : " sb-rail__ws--shut"
+                }`}
+              >
+                <FiBox size={14} />
+                <WorkspaceDot id={w.id} />
+              </Link>
+
+              {rooms.length > 0 && (
+                <div className="sb-rail__rooms">
+                  {rooms.map((room) => {
+                    const to = roomPath(w.id, room.id);
+                    return (
+                      <RoomNode
+                        key={room.id}
+                        id={room.id}
+                        to={to}
+                        name={room.name}
+                        here={here === to}
+                        onClick={guarded}
+                      />
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 };

@@ -1,7 +1,7 @@
 // ─── The branches under a workspace ─────────────────────────────
 .sb-tree__kids {
   position: relative;
-  margin: 2px 0 4px 15px;
+  margin: 2px 0 4px 13px;
   padding-left: 12px;
 
   // The guide line every branch ticks off.
@@ -232,6 +232,14 @@
   color: var(--text-faint);
   user-select: none;
 
+  // Root of the workspace tree; its icon sits right above the trunk.
+  &--root {
+    margin-bottom: 6px;
+
+    svg {
+      flex-shrink: 0;
+    }
+  }
 }
 
 .sb-add {
@@ -311,4 +319,151 @@
 
 .sb-branch__caret--open {
   transform: rotate(0deg);
+}
+
+// Collapsed sidebar: a "Workspaces" root with one branch per workspace.
+.sb-rail {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding-left: 2px;
+}
+
+.sb-rail__root {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  color: var(--text-faint);
+}
+
+.sb-rail__kids {
+  padding-left: 16px;
+  margin-top: 2px;
+}
+
+.sb-rail__kid {
+  position: relative;
+  padding: 3px 0;
+
+  // Trunk running down from the root…
+  &::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: -8px;
+    border-left: 1.5px solid var(--border-light);
+  }
+
+  // …stopping at the last branch's badge (its rooms may hang below).
+  &:last-child::before {
+    bottom: auto;
+    height: 16px;
+  }
+
+  // The tick out to each workspace.
+  &::after {
+    content: "";
+    position: absolute;
+    top: 16px;
+    left: -8px;
+    width: 7px;
+    border-top: 1.5px solid var(--border-light);
+  }
+}
+
+.sb-rail__ws {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  color: var(--text-faint);
+  transition: background-color 0.15s, color 0.15s;
+
+  &:hover {
+    background-color: var(--bg-hover);
+    color: var(--text-primary);
+  }
+
+  // The workspace you are in.
+  &--here,
+  &--here:hover {
+    background-color: var(--sb-accent-soft);
+    color: var(--sb-accent);
+  }
+
+  &--shut {
+    opacity: 0.45;
+  }
+}
+
+.sb-rail__dot {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  background: #c026d3;
+  border: 2px solid var(--bg-card);
+}
+
+// Rooms of the workspace you are in: nodes on a line hanging from its badge.
+.sb-rail__rooms {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  width: 26px;
+  padding-top: 6px;
+
+  &::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 5px;
+    left: 50%;
+    border-left: 1.5px solid var(--border-light);
+    transform: translateX(-50%);
+  }
+}
+
+.sb-rail__room {
+  position: relative;
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  border: 1.5px solid var(--text-faint);
+  background-color: var(--bg-card);
+  transition: transform 0.15s, border-color 0.15s;
+
+  &:hover {
+    transform: scale(1.25);
+    border-color: var(--text-primary);
+  }
+
+  // The room you are in.
+  &--here,
+  &--here:hover {
+    border-color: var(--sb-accent);
+    background-color: var(--sb-accent);
+  }
+
+  // Unseen room-chat messages.
+  &--unread::after {
+    content: "";
+    position: absolute;
+    top: -5px;
+    right: -6px;
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: #c026d3;
+  }
 }

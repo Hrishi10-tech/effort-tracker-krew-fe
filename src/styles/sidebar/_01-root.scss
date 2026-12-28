@@ -239,22 +239,60 @@
   background-color: rgba(15, 15, 17, 0.72);
 }
 
+// The workspace list hangs off the "Workspaces" heading as a tree: a trunk
+// down from the heading's icon, with a tick out to each workspace row.
 .sb-tree {
-  padding: 0 6px;
+  padding: 0 4px 0 26px;
 }
 
 .sb-tree__node {
+  position: relative;
   margin-bottom: 2px;
+
+  // Trunk, bridging the gap to the next node…
+  &::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: -2px;
+    left: -10px;
+    width: 1px;
+    background-color: var(--border-light);
+  }
+
+  // …starting right under the heading's icon…
+  &:first-child::before {
+    top: -6px;
+  }
+
+  // …and ending at the last row, even when its branch is open below.
+  &:last-child::before {
+    bottom: auto;
+    height: 15px;
+  }
 }
 
 .sb-tree__row {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 7px;
+  min-height: 30px;
   padding: 5px 6px;
   border-radius: 9px;
   // The whole row expands the branch, so it has to look pressable.
   cursor: pointer;
+
+  // The tick from the trunk.
+  &::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: -10px;
+    width: 9px;
+    height: 1px;
+    background-color: var(--border-light);
+  }
 
   &:hover {
     background-color: var(--bg-hover);
@@ -278,24 +316,30 @@
   background: none;
   color: var(--text-faint);
   cursor: pointer;
+  transition: transform 0.18s ease;
 
   &:hover {
     color: var(--text-primary);
   }
+
+  &--open {
+    transform: rotate(90deg);
+  }
 }
 
-.sb-tree__badge {
+.sb-tree__icon {
   display: inline-flex;
-  align-items: center;
-  justify-content: center;
   flex-shrink: 0;
-  width: 20px;
-  height: 20px;
-  border-radius: 6px;
-  background: linear-gradient(135deg, #7c3aed, #a855f7);
-  color: #fff;
-  font-size: 10px;
-  font-weight: 700;
+  color: var(--text-faint);
+  transition: color 0.15s;
+}
+
+.sb-tree__row:hover .sb-tree__icon {
+  color: var(--text-primary);
+}
+
+.sb-tree__row--open .sb-tree__icon {
+  color: var(--sb-accent);
 }
 
 .sb-tree__name {
