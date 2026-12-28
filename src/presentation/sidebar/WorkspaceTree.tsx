@@ -69,6 +69,7 @@ const WorkspaceTree = ({
         const shut = trees[ws.id]?.locked === true || ws.locked === true;
         const overviewPath = workspacePath(ws.id);
         const toggle = () => setOpenWs(open ? null : ws.id);
+        const live = ws.status === "active";
 
         return (
           <div key={ws.id} className="sb-tree__node">
@@ -76,7 +77,10 @@ const WorkspaceTree = ({
               className={`sb-tree__row${open ? " sb-tree__row--open" : ""}`}
               onClick={toggle}
             >
-              <span className="sb-tree__icon">
+              <span
+                className={`sb-tree__icon${live ? " sb-tree__icon--live" : ""}`}
+                title={live ? "Active" : undefined}
+              >
                 <FiBox size={14} />
               </span>
 
@@ -114,9 +118,11 @@ const WorkspaceTree = ({
 
               <WorkspaceUnread id={ws.id} name={ws.name} />
 
-              <span className={`sb-tree__pill sb-tree__pill--${ws.status}`}>
-                {WS_STATUS[ws.status] ?? ws.status}
-              </span>
+              {!live && (
+                <span className={`sb-tree__pill sb-tree__pill--${ws.status}`}>
+                  {WS_STATUS[ws.status] ?? ws.status}
+                </span>
+              )}
 
               <button
                 type="button"
@@ -278,9 +284,9 @@ export const WorkspaceRail = ({
                 to={workspacePath(w.id)}
                 onClick={guarded}
                 title={gate.open ? w.name : `${w.name} — ${gate.reason}`}
-                className={`sb-rail__ws${inside ? " sb-rail__ws--here" : ""}${
-                  gate.open ? "" : " sb-rail__ws--shut"
-                }`}
+                className={`sb-rail__ws${w.status === "active" ? " sb-rail__ws--live" : ""}${
+                  inside ? " sb-rail__ws--here" : ""
+                }${gate.open ? "" : " sb-rail__ws--shut"}`}
               >
                 <FiBox size={14} />
                 <WorkspaceDot id={w.id} />

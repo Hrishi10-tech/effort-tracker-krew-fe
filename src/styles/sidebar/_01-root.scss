@@ -342,6 +342,13 @@
   color: var(--sb-accent);
 }
 
+// An active workspace: its icon turns green instead of carrying an "Active" pill.
+.sb-tree__icon--live,
+.sb-tree__row:hover .sb-tree__icon--live,
+.sb-tree__row--open .sb-tree__icon--live {
+  color: #16a34a;
+}
+
 .sb-tree__name {
   flex: 1;
   min-width: 0;

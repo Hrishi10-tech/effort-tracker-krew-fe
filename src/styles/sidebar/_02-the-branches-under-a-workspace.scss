@@ -400,6 +400,12 @@
   &--shut {
     opacity: 0.45;
   }
+
+  // An active workspace, as in the full tree.
+  &--live,
+  &--live:hover {
+    color: #16a34a;
+  }
 }
 
 .sb-rail__dot {
