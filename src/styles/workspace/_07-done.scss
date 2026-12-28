@@ -207,60 +207,543 @@
 }
 
 // ─── The lock screen on a private workspace ─────────────────────
-.wsd__lock {
+// Full page under the header: a violet "pass" for the workspace on the left,
+// the code form on the right.
+.wsd__gate {
+  display: grid;
+  grid-template-columns: minmax(340px, 42%) 1fr;
+  min-height: calc(100vh - 64px);
+  background-color: var(--bg-card);
+  animation: wsd-gate-in 0.4s ease-out;
+
+  @media (max-width: 860px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+@keyframes wsd-gate-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.wsd__gate-art {
+  position: relative;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 12px;
-  min-height: 380px;
-  justify-content: center;
-  padding: 40px 26px;
-  border: 1px dashed rgba(124, 58, 237, 0.3);
-  border-radius: 16px;
-  background-color: rgba(124, 58, 237, 0.04);
+  gap: 14px;
+  padding: 28px 36px 32px;
+  color: #fff;
   text-align: center;
+  background:
+    radial-gradient(120% 80% at 50% 0%, rgba(192, 132, 252, 0.55), transparent 60%),
+    linear-gradient(160deg, #5b21b6 0%, #4c1d95 55%, #2e1065 100%);
+
+  // A perspective grid floor the illustration stands on.
+  &::before {
+    content: "";
+    position: absolute;
+    right: -50%;
+    bottom: -6%;
+    left: -50%;
+    height: 52%;
+    background-image:
+      linear-gradient(rgba(255, 255, 255, 0.13) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255, 255, 255, 0.13) 1px, transparent 1px);
+    background-size: 46px 46px;
+    transform: perspective(520px) rotateX(62deg);
+    transform-origin: bottom;
+    mask-image: linear-gradient(to top, #000 30%, transparent 95%);
+  }
+
+  > * {
+    position: relative;
+    z-index: 1;
+  }
+
+  @media (max-width: 860px) {
+    padding: 22px 20px 26px;
+  }
 }
 
-.wsd__lock-icon {
+// The lock and the name, centred in whatever room the pass has left.
+.wsd__gate-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: 100%;
+  width: 100%;
+  margin: auto 0;
+  padding: 16px 0 28px;
+}
+
+.wsd__gate-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  align-self: stretch;
+}
+
+.wsd__gate-chip,
+.wsd__gate-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 999px;
+  background-color: rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(6px);
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
+.wsd__gate-status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: #e9d5ff;
+
+  .wsd__gate-status--active & {
+    background-color: #4ade80;
+    box-shadow: 0 0 0 3px rgba(74, 222, 128, 0.25);
+  }
+
+  .wsd__gate-status--planning & {
+    background-color: #fbbf24;
+  }
+
+  .wsd__gate-status--completed & {
+    background-color: #5eead4;
+  }
+}
+
+// The padlock artwork (LockIllustration).
+.wsd-lockart {
+  display: block;
+  width: 100%;
+  max-width: 400px;
+  height: auto;
+  overflow: visible;
+
+  * {
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+}
+
+.wsd-lockart__lock {
+  animation: wsd-art-float 5s ease-in-out infinite;
+}
+
+.wsd-lockart__shadow {
+  animation: wsd-art-shadow 5s ease-in-out infinite;
+}
+
+.wsd-lockart__shackle {
+  transition: transform 0.45s cubic-bezier(0.3, 1.4, 0.5, 1);
+
+  .wsd-lockart--open & {
+    transform: translateY(-20px);
+  }
+}
+
+.wsd-lockart__keyglow {
+  animation: wsd-art-pulse 2.6s ease-in-out infinite;
+}
+
+.wsd-lockart__card {
+  animation: wsd-art-drift 7s ease-in-out infinite;
+
+  &--late {
+    animation-delay: -3.5s;
+  }
+}
+
+.wsd-lockart__chip {
+  animation: wsd-art-bob 4.5s ease-in-out infinite;
+
+  &--late {
+    animation-delay: -2.2s;
+  }
+}
+
+.wsd-lockart__orbit {
+  animation: wsd-art-orbit 30s linear infinite;
+}
+
+.wsd-lockart__sparkles {
+  animation: wsd-art-twinkle 3.2s ease-in-out infinite;
+}
+
+@keyframes wsd-art-float {
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
+@keyframes wsd-art-shadow {
+  50% {
+    opacity: 0.6;
+    transform: scaleX(0.88);
+  }
+}
+
+@keyframes wsd-art-pulse {
+  50% {
+    opacity: 0.45;
+    transform: scale(0.85);
+  }
+}
+
+@keyframes wsd-art-drift {
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes wsd-art-bob {
+  50% {
+    transform: translateY(-7px);
+  }
+}
+
+@keyframes wsd-art-orbit {
+  to {
+    stroke-dashoffset: -220;
+  }
+}
+
+@keyframes wsd-art-twinkle {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+// Who to ask: the managers, pinned to the bottom of the pass.
+.wsd__gate-managers {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  align-self: center;
+  width: 100%;
+  max-width: 360px;
+  padding: 10px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 14px;
+  background-color: rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(6px);
+  text-align: left;
+}
+
+.wsd__gate-avatars {
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.wsd__gate-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 2px solid #4c1d95;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #f0abfc, #a78bfa);
+  color: #2e1065;
+  font-size: 10px;
+  font-weight: 800;
+
+  & + & {
+    margin-left: -9px;
+  }
+}
+
+.wsd__gate-managed {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11.5px;
+  color: rgba(255, 255, 255, 0.75);
+
+  b {
+    font-weight: 700;
+    color: #fff;
+  }
+}
+
+.wsd__gate-form {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 72px 40px 48px;
+
+  @media (max-width: 860px) {
+    padding: 64px 18px 32px;
+  }
+}
+
+.wsd__gate-panel {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 420px;
+}
+
+.wsd__gate-back {
+  position: absolute;
+  top: 22px;
+  left: 30px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s, color 0.15s;
+
+  &:hover {
+    background-color: var(--bg-hover);
+    color: var(--text-primary);
+  }
+
+  @media (max-width: 860px) {
+    left: 10px;
+  }
+}
+
+// The key badge and the heading, side by side.
+.wsd__gate-title-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.wsd__gate-badge {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  width: 54px;
-  height: 54px;
-  border-radius: 50%;
-  background-color: rgba(124, 58, 237, 0.12);
+  width: 44px;
+  height: 44px;
+  border: 1px solid rgba(124, 58, 237, 0.18);
+  border-radius: 13px;
+  background-color: rgba(124, 58, 237, 0.08);
   color: #7c3aed;
 }
 
-.wsd__lock-title {
-  margin: 4px 0 0;
-  font-size: 17px;
-  font-weight: 700;
+.wsd__gate-heading {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
   color: var(--text-primary);
 }
 
-.wsd__lock-caption {
-  margin: 0;
-  max-width: 380px;
-  font-size: 12.5px;
-  line-height: 1.6;
-  color: var(--text-faint);
+.wsd__gate-caption {
+  margin: 12px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-muted);
+
+  b {
+    font-weight: 600;
+    color: var(--text-primary);
+  }
 }
 
-.wsd__lock-form {
+// The code field: a floating label, the code, and the unlock arrow in one box.
+.wsd__key {
+  margin-top: 26px;
+}
+
+.wsd__key-field {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 9px;
-  flex-wrap: wrap;
-  justify-content: center;
-  margin: 8px 0 4px;
+  height: 60px;
+  padding: 0 8px 0 18px;
+  border: 1.5px solid var(--border-light);
+  border-radius: 16px;
+  background-color: var(--bg-surface);
+  transition: border-color 0.15s, box-shadow 0.15s, background-color 0.15s;
 
-  .cws__input {
-    width: 200px;
-    // The code is short, uppercase and read back character by character.
+  &:focus-within {
+    border-color: #7c3aed;
+    background-color: var(--bg-card);
+    box-shadow: 0 0 0 5px rgba(124, 58, 237, 0.1);
+  }
+}
+
+.wsd__key-input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 18px 0 0;
+  border: none;
+  background: none;
+  outline: none;
+  color: var(--text-primary);
+  font-family: inherit;
+  // The code is short, uppercase and read back character by character.
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+}
+
+// Sits in the middle while empty, then shrinks to the top once focused or filled.
+.wsd__key-label {
+  position: absolute;
+  top: 50%;
+  left: 18px;
+  color: var(--text-faint);
+  font-size: 13.5px;
+  font-weight: 500;
+  pointer-events: none;
+  transform: translateY(-50%);
+  transform-origin: left center;
+  transition: top 0.15s, transform 0.15s, color 0.15s;
+
+  .wsd__key-input:focus + &,
+  .wsd__key-input:not(:placeholder-shown) + & {
+    top: 16px;
+    transform: translateY(-50%) scale(0.8);
+    font-weight: 600;
+    color: var(--text-muted);
+  }
+
+  .wsd__key-input:focus + & {
+    color: #7c3aed;
+  }
+}
+
+// Shows or hides the code; hidden (dots) by default.
+.wsd__key-eye {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  margin-right: 4px;
+  border: none;
+  border-radius: 10px;
+  background: none;
+  color: var(--text-faint);
+  cursor: pointer;
+  transition: background-color 0.15s, color 0.15s;
+
+  &:hover {
+    background-color: var(--bg-hover);
+    color: var(--text-primary);
+  }
+
+  &[aria-pressed="true"] {
+    color: #7c3aed;
+  }
+}
+
+.wsd__key-go {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  border: none;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #6d28d9, #a855f7);
+  color: #fff;
+  cursor: pointer;
+  box-shadow: 0 8px 18px -4px rgba(124, 58, 237, 0.55);
+  transition: opacity 0.15s, transform 0.15s, box-shadow 0.15s;
+
+  &:hover:not(:disabled) {
+    transform: translateX(2px);
+  }
+
+  &:disabled {
+    opacity: 0.3;
+    box-shadow: none;
+    cursor: default;
+  }
+}
+
+.wsd__key-hint {
+  min-height: 16px;
+  margin: 10px 0 0 4px;
+  font-size: 11.5px;
+  color: var(--text-faint);
+
+  kbd {
+    padding: 1px 6px;
+    border: 1px solid var(--border-light);
+    border-bottom-width: 2px;
+    border-radius: 5px;
+    background-color: var(--bg-surface);
+    font-family: inherit;
+    font-size: 10px;
     font-weight: 700;
-    letter-spacing: 0.08em;
-    text-align: center;
+    color: var(--text-secondary);
+  }
+}
+
+.wsd__gate-note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 26px 0 0;
+  padding-top: 16px;
+  border-top: 1px dashed var(--border-light);
+  font-size: 11.5px;
+  color: var(--text-faint);
+
+  svg {
+    flex-shrink: 0;
+    color: #7c3aed;
+  }
+}
+
+// A code that did not match: the field shakes and turns red until the next keystroke.
+.wsd__key--wrong {
+  .wsd__key-field,
+  .wsd__key-field:focus-within {
+    border-color: #ef4444;
+    box-shadow: 0 0 0 5px rgba(239, 68, 68, 0.1);
+    animation: wsd-gate-shake 0.4s;
+  }
+
+  .wsd__key-input:focus + .wsd__key-label,
+  .wsd__key-hint {
+    color: #ef4444;
+  }
+}
+
+@keyframes wsd-gate-shake {
+  20%,
+  60% {
+    transform: translateX(-6px);
+  }
+  40%,
+  80% {
+    transform: translateX(6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wsd__gate,
+  .wsd-lockart *,
+  .wsd__key--wrong .wsd__key-field {
+    animation: none;
   }
 }

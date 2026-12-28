@@ -36,7 +36,7 @@ export default function WorkspaceDetail() {
   if (workspace.locked) {
     return (
       <WorkspaceLocked
-        name={workspace.name}
+        workspace={workspace}
         codeTry={d.codeTry}
         setCodeTry={d.setCodeTry}
         unlocking={d.unlocking}
