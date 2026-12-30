@@ -37,16 +37,7 @@ const NavRow = ({ item, isActive, isCollapsed, pillId, onClose }: NavRowProps) =
     }`}
   >
     {isActive && (
-      <ActiveGlow
-        layoutId={pillId}
-        className="absolute inset-0"
-        style={{
-          background: isCollapsed
-            ? "linear-gradient(135deg, #7c3aed, #a855f7)"
-            : "rgba(124, 58, 237, 0.1)",
-          boxShadow: isCollapsed ? "0 4px 12px rgba(124, 58, 237, 0.3)" : "none",
-        }}
-      />
+      <ActiveGlow layoutId={pillId} />
     )}
 
     <span className="sb-item__icon">{item.icon}</span>

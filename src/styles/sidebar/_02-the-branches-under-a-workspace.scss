@@ -21,6 +21,7 @@
   align-items: center;
   gap: 8px;
   position: relative;
+  isolation: isolate;
 
   // Above the sliding pill.
   svg,
@@ -61,12 +62,15 @@
     color: var(--text-primary);
   }
 
-  &--active {
-    color: var(--sb-accent);
+  &--active,
+  &--active:hover {
+    background: none;
+    // base.css forces every link to `color: inherit !important`.
+    color: #fff !important;
     font-weight: 600;
 
     svg {
-      color: var(--sb-accent);
+      color: #fff;
     }
   }
 
@@ -123,6 +127,7 @@
   align-items: center;
   gap: 8px;
   position: relative;
+  isolation: isolate;
 
   // Above the sliding pill.
   span:not(.sb-tree__glow) {
@@ -151,12 +156,23 @@
     color: var(--text-primary);
   }
 
-  &--active {
-    color: var(--sb-accent);
+  &--active,
+  &--active:hover {
+    background: none;
+    // base.css forces every link to `color: inherit !important`.
+    color: #fff !important;
     font-weight: 600;
 
     .sb-tree__dot {
-      background-color: var(--sb-accent);
+      background-color: #fff;
+      box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.28);
+    }
+
+    // The unread count flips to white so it still reads on the pill.
+    .sb-tree__unread {
+      background: #fff;
+      color: var(--sb-accent);
+      box-shadow: none;
     }
   }
 }
@@ -169,11 +185,30 @@
 // because framer corrects a shared-layout element's corners for the scale it
 // applies only when the radius is a style value it can read. Keep the two the
 // same as the nav rows' 9px.
+// A solid violet pill with a coloured drop shadow and a glassy sheen on top;
+// whatever sits on it turns white.
 .sb-tree__glow {
   position: absolute;
   inset: 0;
+  // Behind the row's text; the row isolates, so it never drops below the row.
+  z-index: -1;
+  overflow: hidden;
   border-radius: 9px;
-  background-color: rgba(124, 58, 237, 0.12);
+  background: linear-gradient(120deg, #a855f7 0%, #7c3aed 45%, #5b21b6 100%);
+  box-shadow:
+    0 8px 18px -6px rgba(124, 58, 237, 0.6),
+    0 2px 4px rgba(91, 33, 182, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.25);
+
+  // The sheen.
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(120% 90% at 0% 0%, rgba(255, 255, 255, 0.28), transparent 55%),
+      linear-gradient(180deg, rgba(255, 255, 255, 0.08), transparent 60%);
+  }
 }
 
 .sb-tree__dot {
@@ -319,6 +354,16 @@
 
 .sb-branch__caret--open {
   transform: rotate(0deg);
+}
+
+// On the violet pill of an active branch row.
+.sb-item--active + .sb-branch__caret {
+  color: rgba(255, 255, 255, 0.85);
+
+  &:hover {
+    background-color: rgba(255, 255, 255, 0.18);
+    color: #fff;
+  }
 }
 
 // Collapsed sidebar: a "Workspaces" root with one branch per workspace.

@@ -21,6 +21,7 @@
 
 .sb-item {
   position: relative;
+  isolation: isolate;
   display: flex;
   align-items: center;
   border-radius: 9px;
@@ -36,13 +37,19 @@
     }
   }
 
+  // A fixed box so the label does not shift when the active chip appears.
   &__icon {
     position: relative;
     z-index: 1;
     display: inline-flex;
+    align-items: center;
+    justify-content: center;
     flex-shrink: 0;
+    width: 24px;
+    height: 24px;
+    border-radius: 7px;
     color: var(--text-faint);
-    transition: color 0.15s;
+    transition: color 0.15s, background-color 0.2s, box-shadow 0.2s;
   }
 
   &__label {
@@ -56,35 +63,32 @@
   }
 
  
+  &:hover:not(.sb-item--active) .sb-item__icon {
+    background-color: var(--sb-accent-soft);
+    color: var(--sb-accent);
+  }
+
+  // The page you are on sits on the violet pill: white text, and the icon
+  // in a frosted chip.
   &--active {
-    .sb-item__icon,
-    .sb-item__label {
-      color: var(--sb-accent);
+    .sb-item__icon {
+      background-color: rgba(255, 255, 255, 0.18);
+      color: #fff;
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22);
     }
 
     .sb-item__label {
+      color: #fff;
       font-weight: 600;
+      letter-spacing: 0.01em;
     }
   }
 
-
-  &--active:not(&--active-rail)::before {
-    content: "";
-    position: absolute;
-    top: 50%;
-    left: -12px;
-    z-index: 2;
-    width: 3px;
-    height: 18px;
-    transform: translateY(-50%);
-    border-radius: 0 3px 3px 0;
-    background-color: var(--sb-accent);
-  }
-
-
+  // At rail width the button is the pill, so the chip goes.
   &--active-rail {
     .sb-item__icon {
-      color: #fff;
+      background: none;
+      box-shadow: none;
     }
   }
 }
@@ -299,7 +303,8 @@
   }
 
   &--open {
-    background-color: rgba(124, 58, 237, 0.07);
+    background: linear-gradient(90deg, rgba(124, 58, 237, 0.09), rgba(124, 58, 237, 0.02));
+    box-shadow: inset 0 0 0 1px rgba(124, 58, 237, 0.12);
   }
 }
 
@@ -328,10 +333,16 @@
 }
 
 .sb-tree__icon {
+  position: relative;
   display: inline-flex;
+  align-items: center;
+  justify-content: center;
   flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
   color: var(--text-faint);
-  transition: color 0.15s;
+  transition: color 0.15s, background-color 0.15s;
 }
 
 .sb-tree__row:hover .sb-tree__icon {
@@ -342,11 +353,45 @@
   color: var(--sb-accent);
 }
 
-// An active workspace: its icon turns violet instead of carrying an "Active" pill.
+// An active workspace: a violet chip with a softly pulsing live dot,
+// instead of an "Active" pill.
 .sb-tree__icon--live,
 .sb-tree__row:hover .sb-tree__icon--live,
 .sb-tree__row--open .sb-tree__icon--live {
+  background: linear-gradient(135deg, rgba(168, 85, 247, 0.2), rgba(124, 58, 237, 0.1));
+  box-shadow: inset 0 0 0 1px rgba(124, 58, 237, 0.22);
   color: var(--sb-accent);
+}
+
+.sb-tree__icon--live::after,
+.sb-rail__ws--live::after {
+  content: "";
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 7px;
+  height: 7px;
+  border: 1.5px solid var(--bg-card);
+  border-radius: 999px;
+  background-color: var(--sb-accent);
+  animation: sb-live-pulse 2.4s ease-out infinite;
+}
+
+@keyframes sb-live-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(124, 58, 237, 0.45);
+  }
+  70%,
+  100% {
+    box-shadow: 0 0 0 5px rgba(124, 58, 237, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sb-tree__icon--live::after,
+  .sb-rail__ws--live::after {
+    animation: none;
+  }
 }
 
 .sb-tree__name {
