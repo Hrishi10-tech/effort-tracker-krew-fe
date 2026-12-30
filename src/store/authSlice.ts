@@ -14,6 +14,7 @@ const emptyUser: UserInfo = {
 const initialState: AuthState = {
   user: emptyUser,
   token: "",
+  loginDate: "",
   isError: false,
   isLocked: false,
   isLoading: false,
@@ -32,6 +33,7 @@ const authSlice = createSlice({
       state.message = "";
       state.user = emptyUser;
       state.token = "";
+      state.loginDate = "";
       state.isLocked = false;
     },
     setLocked: (state, action: { payload: boolean }) => {
@@ -64,6 +66,7 @@ const authSlice = createSlice({
         state.isLoading = false;
         state.user = loggedInUser;
         state.token = tokenData?.accessToken || "";
+        state.loginDate = tokenData?.loginDate || "";
         state.isError = false;
         state.message = "";
       })
@@ -73,6 +76,7 @@ const authSlice = createSlice({
         state.isError = true;
         state.user = emptyUser;
         state.token = "";
+        state.loginDate = "";
         state.message = action.error?.message || "Login failed";
         state.isLocked = false;
       })

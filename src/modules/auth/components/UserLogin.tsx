@@ -9,6 +9,7 @@ import { Eye, EyeOff } from "lucide-react";
 import { useSnackbar } from "../../../contexts/SnackbarContext";
 import { login } from "../../../core/actions/action";
 import { useNavigate } from "react-router-dom";
+import { SESSION_EXPIRED_KEY } from "../../../core/services/interceptors";
 import type { LoginResponse } from "../types";
 import { dashboardPathFor } from "../../../shared/utils/roles";
 
@@ -19,6 +20,18 @@ const UserLogin: React.FC = () => {
   const existingUser = useAppSelector((state) => state.user.user);
   const existingToken = useAppSelector((state) => state.user.token);
   const [showPassword, setShowPassword] = useState<boolean>(false);
+
+  // Set by forceLogout when the token was rejected or the login is from an
+  // earlier day. Removed once shown so a refresh doesn't show it again.
+  useEffect(() => {
+    if (sessionStorage.getItem(SESSION_EXPIRED_KEY)) {
+      sessionStorage.removeItem(SESSION_EXPIRED_KEY);
+      showSnackbar({
+        message: "Login expired. Please log in again.",
+        severity: "warning",
+      });
+    }
+  }, [showSnackbar]);
 
   useEffect(() => {
     if (existingUser?.email && existingToken) {

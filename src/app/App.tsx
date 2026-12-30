@@ -7,6 +7,7 @@ import { PersistGate } from "redux-persist/integration/react";
 import { Suspense } from "react";
 import { HashRouter } from "react-router-dom";
 import RxSpinner from "../presentation/RxSpinner";
+import { checkSessionDay } from "../core/services/session";
 function App() {
   return (
     <>
@@ -14,7 +15,7 @@ function App() {
     <HashRouter>
     <Suspense fallback={<RxSpinner size={110} color="#fff" />}>
       <Provider store={store}>
-        <PersistGate loading={null} persistor={persistor}>
+        <PersistGate loading={null} persistor={persistor} onBeforeLift={checkSessionDay}>
           <SnackbarProvider>
             <Routers />
           </SnackbarProvider>
