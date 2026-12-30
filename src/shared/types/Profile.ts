@@ -20,6 +20,7 @@ export interface ProfileData {
   reportingManager?: {
     id?: string;
     fullName?: string;
+    job_title?: string | null;
     designation?: string;
     image?: string;
   } | null;
